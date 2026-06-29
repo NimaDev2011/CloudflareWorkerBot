@@ -97,32 +97,6 @@ public sealed class CloudflareApiService
         return "";
     }
 
-    public async Task DeployWithRouteViaWranglerAsync(
-        string apiToken, string accountId, string scriptName,
-        string route, string scriptPath, CancellationToken ct)
-    {
-        var psi = new ProcessStartInfo
-        {
-            FileName = "npx",
-            Arguments = $"wrangler deploy {scriptPath} --name {scriptName} --route {route} --compatibility-date {DateTime.UtcNow:yyyy-MM-dd}",
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            UseShellExecute = false,
-            CreateNoWindow = true
-        };
-        psi.Environment["CLOUDFLARE_API_TOKEN"] = apiToken;
-        psi.Environment["CLOUDFLARE_ACCOUNT_ID"] = accountId;
-
-        using var process = Process.Start(psi)!;
-        var stdout = await process.StandardOutput.ReadToEndAsync(ct);
-        var stderr = await process.StandardError.ReadToEndAsync(ct);
-        await process.WaitForExitAsync(ct);
-
-        _logger.LogInformation("Wrangler deploy -> ExitCode: {Code}, Output: {Output}", process.ExitCode, stdout);
-        if (process.ExitCode != 0 && !string.IsNullOrEmpty(stderr))
-            _logger.LogWarning("Wrangler deploy stderr: {Stderr}", stderr);
-    }
-
     public async Task SetSecretViaWranglerAsync(
         string apiToken, string accountId, string scriptName,
         string secretName, string secretValue, CancellationToken ct)
