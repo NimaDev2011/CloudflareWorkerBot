@@ -165,7 +165,10 @@ public sealed class ConversationHandler
             completed.Add("KV namespace bound to Worker");
             completed.Add("Admin variable configured");
 
-            var workerUrl = $"https://{session.WorkerName}.{session.AccountId}.workers.dev";
+            var subdomain = await _cloudflareApi.GetWorkersDevSubdomainAsync(
+                session.ApiToken!, session.AccountId!, ct);
+
+            var workerUrl = $"https://{session.WorkerName}.{subdomain}.workers.dev";
             var adminUrl = $"{workerUrl}/admin?key={session.AdminSecret}";
 
             var successMsg = $"""

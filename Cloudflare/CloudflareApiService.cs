@@ -144,4 +144,29 @@ public sealed class CloudflareApiService
 
         _logger.LogInformation("EnableWorkersDevSubdomain -> {Status}", response.StatusCode);
     }
+
+    public async Task<string> GetWorkersDevSubdomainAsync(
+        string apiToken,
+        string accountId,
+        CancellationToken ct)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get,
+            $"/client/v4/accounts/{accountId}/workers/subdomain");
+
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiToken);
+
+        var response = await _httpClient.SendAsync(request, ct);
+        var body = await response.Content.ReadAsStringAsync(ct);
+
+        _logger.LogInformation("GetWorkersDevSubdomain -> {Status}", response.StatusCode);
+
+        using var doc = JsonDocument.Parse(body);
+        if (doc.RootElement.TryGetProperty("result", out var result) &&
+            result.TryGetProperty("subdomain", out var subdomain))
+        {
+            return subdomain.GetString() ?? "";
+        }
+
+        return "";
+    }
 }
