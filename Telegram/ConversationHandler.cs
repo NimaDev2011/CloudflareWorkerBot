@@ -125,14 +125,14 @@ public sealed class ConversationHandler
         try
         {
             await bot.SendMessage(chatId,
-                "<b>Step 1/4:</b> Enabling Workers.dev subdomain...",
+                "<b>Step 1/5:</b> Enabling Workers.dev subdomain...",
                 parseMode: ParseMode.Html, cancellationToken: ct);
 
             await _cloudflareApi.EnableWorkersDevSubdomainAsync(
                 session.ApiToken!, session.AccountId!, ct);
 
             await bot.SendMessage(chatId,
-                "<b>Step 2/4:</b> Deploying Worker script...",
+                "<b>Step 2/5:</b> Deploying Worker script...",
                 parseMode: ParseMode.Html, cancellationToken: ct);
 
             var scriptContent = WorkerScript.GetScript();
@@ -145,7 +145,7 @@ public sealed class ConversationHandler
             completed.Add("Worker script deployed");
 
             await bot.SendMessage(chatId,
-                "<b>Step 3/4:</b> Creating KV namespace...",
+                "<b>Step 3/5:</b> Creating KV namespace...",
                 parseMode: ParseMode.Html, cancellationToken: ct);
 
             var kvId = await _cloudflareApi.CreateKvNamespaceAsync(
@@ -154,31 +154,38 @@ public sealed class ConversationHandler
             completed.Add($"KV namespace '{kvName}' created");
 
             await bot.SendMessage(chatId,
-                "<b>Step 4/4:</b> Binding KV and setting Admin variable...",
+                "<b>Step 4/5:</b> Binding KV namespace to Worker...",
                 parseMode: ParseMode.Html, cancellationToken: ct);
 
-            var boundMetadata = WorkerScript.GetMetadataJson(kvId, session.AdminSecret);
+            var boundMetadata = WorkerScript.GetMetadataJson(kvId);
             await _cloudflareApi.DeployWorkerAsync(
                 session.ApiToken!, session.AccountId!, session.WorkerName!,
                 scriptContent, boundMetadata, ct);
 
             completed.Add("KV namespace bound to Worker");
+
+            await bot.SendMessage(chatId,
+                "<b>Step 5/5:</b> Setting Admin variable via Wrangler...",
+                parseMode: ParseMode.Html, cancellationToken: ct);
+
+            await _cloudflareApi.SetVariableViaWranglerAsync(
+                session.ApiToken!, session.AccountId!, session.WorkerName!,
+                "ADMIN", session.AdminSecret!, ct);
+
             completed.Add("Admin variable configured");
 
             var subdomain = await _cloudflareApi.GetWorkersDevSubdomainAsync(
                 session.ApiToken!, session.AccountId!, ct);
 
             var workerUrl = $"https://{session.WorkerName}.{subdomain}.workers.dev";
-            var adminUrl = $"{workerUrl}/admin?key={session.AdminSecret}";
 
             var successMsg = $"""
                 <b>Deployment Complete!</b>
 
                 {string.Join("\n", completed.Select(s => $"  \u2713 {s}"))}
 
-                <b>Your Worker URLs:</b>
-                  Main:  <code>{workerUrl}</code>
-                  Admin: <code>{adminUrl}</code>
+                <b>Your Worker URL:</b>
+                  <code>{workerUrl}/admin?key={session.AdminSecret}</code>
 
                 Send /start to deploy another Worker.
                 """;
