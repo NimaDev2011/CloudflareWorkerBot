@@ -120,7 +120,7 @@ public sealed class ConversationHandler
     private async Task RunDeploymentAsync(ITelegramBotClient bot, long chatId, UserSession session, CancellationToken ct)
     {
         var completed = new List<string>();
-        var kvName = $"kv-{Guid.NewGuid():N[..8]}";
+        var kvName = $"kv-{Guid.NewGuid().ToString("N")[..8]}";
 
         try
         {

@@ -45,7 +45,7 @@ public sealed class BotUpdateRouter
                         session.LastActivity = DateTime.UtcNow;
                         await bot.SendMessage(chatId,
                             "<b>Welcome to CloudflareWorkerBot!</b>\n\n" +
-                            "This bot deploys a Cloudflare Worker with a secure admin panel and KV storage.\n\n" +
+                            "This bot deploys a working Edge Tunnel Panel on Cloundflare\n\n" +
                             "<b>Before we start, you need a Cloudflare account and an API token.</b>\n\n" +
                             "<b>Step 1: Create a Cloudflare account</b>\n" +
                             "1. Go to <code>https://dash.cloudflare.com/sign-up</code>\n" +
@@ -53,20 +53,16 @@ public sealed class BotUpdateRouter
                             "3. Verify your email\n" +
                             "4. You now have a free Cloudflare account\n\n" +
                             "<b>Step 2: Create an API Token</b>\n" +
-                            "1. Go to <code>https://dash.cloudflare.com/profile/api-tokens</code>\n" +
+                            "1. In the Cloundflare dashboard, go to Manage Account > Account API Tokens\n" +
                             "2. Click <b>Create Token</b>\n" +
-                            "3. Under <b>Permissions</b>, add these:\n" +
-                            "   - Account > Workers Scripts > <b>Edit</b>\n" +
-                            "   - Account > Workers KV Storage > <b>Edit</b>\n" +
-                            "4. Under <b>Account Resources</b>, select <b>All accounts</b>\n" +
-                            "5. Under <b>Zone Resources</b>, select <b>All zones</b>\n" +
-                            "6. Click <b>Continue to summary</b>\n" +
-                            "7. Click <b>Create Token</b>\n" +
-                            "8. <b>Copy the token immediately</b> - you will only see it once\n\n" +
-                            "<b>Step 3: Find your Account ID</b>\n" +
-                            "1. Go to <code>https://dash.cloudflare.com</code>\n" +
-                            "2. On the right sidebar, you will see <b>Account ID</b>\n" +
-                            "3. Copy it\n\n" +
+                            "3. In <b>Permissions policies</b>, search for and add:\n" +
+                            "   - Workers Scripts > <b>Edit</b>\n" +
+                            "   - Workers KV Storage > <b>Edit</b>\n" +
+                            "4. Click <b>Review token</b>\n" +
+                            "5. Click <b>Create Token</b>\n" +
+                            "6. <b>Copy the Your API Token immediately</b> - you will only see it once and <b>dont click Confirm yet</b>\n\n" +
+                            "<b>Step 3: Copy your Account ID from the same API page</b>\n" +
+                            "1. Copy the Account ID\n\n" +
                             "<b>Now send me your API Token:</b>",
                             parseMode: ParseMode.Html, cancellationToken: ct);
                         return;
