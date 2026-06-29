@@ -1,0 +1,126 @@
+using System.Net.Http.Headers;
+using System.Text;
+using System.Text.Json;
+
+namespace CloudflareWorkerBot.Cloudflare;
+
+public sealed class CloudflareApiService
+{
+    private readonly HttpClient _httpClient;
+    private readonly ILogger<CloudflareApiService> _logger;
+
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        PropertyNameCaseInsensitive = true
+    };
+
+    public CloudflareApiService(HttpClient httpClient, ILogger<CloudflareApiService> logger)
+    {
+        _httpClient = httpClient;
+        _logger = logger;
+    }
+
+    public async Task DeployWorkerAsync(
+        string apiToken,
+        string accountId,
+        string scriptName,
+        string scriptContent,
+        string? metadataJson,
+        CancellationToken ct)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Put,
+            $"/client/v4/accounts/{accountId}/workers/scripts/{scriptName}");
+
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiToken);
+
+        using var content = new MultipartFormDataContent();
+
+        var scriptBytes = Encoding.UTF8.GetBytes(scriptContent);
+        var scriptPart = new ByteArrayContent(scriptBytes);
+        scriptPart.Headers.ContentType = new MediaTypeHeaderValue("application/javascript+module");
+        content.Add(scriptPart, "worker.js", "worker.js");
+
+        if (!string.IsNullOrEmpty(metadataJson))
+        {
+            var metaBytes = Encoding.UTF8.GetBytes(metadataJson);
+            var metaPart = new ByteArrayContent(metaBytes);
+            metaPart.Headers.ContentType = new MediaTypeHeaderValue("application/json");
+            content.Add(metaPart, "metadata", "metadata");
+        }
+
+        request.Content = content;
+
+        var response = await _httpClient.SendAsync(request, ct);
+        var body = await response.Content.ReadAsStringAsync(ct);
+
+        _logger.LogInformation("DeployWorker {ScriptName} -> {Status}", scriptName, response.StatusCode);
+
+        var apiResponse = JsonSerializer.Deserialize<CloudflareApiResponse<object>>(body, JsonOptions);
+        if (apiResponse is null || !apiResponse.Success)
+        {
+            var errors = string.Join(", ", apiResponse?.Errors.Select(e => e.Message) ?? ["Unknown error"]);
+            throw new InvalidOperationException($"Failed to deploy worker: {errors}");
+        }
+    }
+
+    public async Task<string> CreateKvNamespaceAsync(
+        string apiToken,
+        string accountId,
+        string title,
+        CancellationToken ct)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post,
+            $"/client/v4/accounts/{accountId}/storage/kv/namespaces");
+
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiToken);
+        request.Content = new StringContent(
+            JsonSerializer.Serialize(new { title }, JsonOptions),
+            Encoding.UTF8,
+            "application/json");
+
+        var response = await _httpClient.SendAsync(request, ct);
+        var body = await response.Content.ReadAsStringAsync(ct);
+
+        _logger.LogInformation("CreateKvNamespace '{Title}' -> {Status}", title, response.StatusCode);
+
+        var apiResponse = JsonSerializer.Deserialize<CloudflareApiResponse<KvNamespaceResult>>(body, JsonOptions);
+        if (apiResponse is null || !apiResponse.Success || apiResponse.Result is null)
+        {
+            var errors = string.Join(", ", apiResponse?.Errors.Select(e => e.Message) ?? ["Unknown error"]);
+            throw new InvalidOperationException($"Failed to create KV namespace: {errors}");
+        }
+
+        return apiResponse.Result.Id;
+    }
+
+    public async Task SetWorkerSecretAsync(
+        string apiToken,
+        string accountId,
+        string scriptName,
+        string secretName,
+        string secretValue,
+        CancellationToken ct)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post,
+            $"/client/v4/accounts/{accountId}/workers/scripts/{scriptName}/secrets");
+
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiToken);
+        request.Content = new StringContent(
+            JsonSerializer.Serialize(new { name = secretName, text = secretValue }, JsonOptions),
+            Encoding.UTF8,
+            "application/json");
+
+        var response = await _httpClient.SendAsync(request, ct);
+        var body = await response.Content.ReadAsStringAsync(ct);
+
+        _logger.LogInformation("SetWorkerSecret '{SecretName}' -> {Status}", secretName, response.StatusCode);
+
+        var apiResponse = JsonSerializer.Deserialize<CloudflareApiResponse<SecretResult>>(body, JsonOptions);
+        if (apiResponse is null || !apiResponse.Success)
+        {
+            var errors = string.Join(", ", apiResponse?.Errors.Select(e => e.Message) ?? ["Unknown error"]);
+            throw new InvalidOperationException($"Failed to set worker secret: {errors}");
+        }
+    }
+}
