@@ -18,7 +18,7 @@ public static class WorkerScript
             : "\"bindings\":[]";
 
         var vars = adminValue is not null
-            ? $",\"vars\":{{\"ADMIN\":\"{adminValue.Replace("\"", "\\\"")}\"}}"
+            ? $",\"put_vars\":{{\"ADMIN\":{{\"text\":\"{adminValue.Replace("\"", "\\\"")}\"}}}}"
             : "";
 
         return $$"""

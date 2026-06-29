@@ -128,4 +128,20 @@ public sealed class CloudflareApiService
             throw new InvalidOperationException($"Failed to set worker variable: {errors}");
         }
     }
+
+    public async Task EnableWorkersDevSubdomainAsync(
+        string apiToken,
+        string accountId,
+        CancellationToken ct)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post,
+            $"/client/v4/accounts/{accountId}/workers/subdomain");
+
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiToken);
+
+        var response = await _httpClient.SendAsync(request, ct);
+        var body = await response.Content.ReadAsStringAsync(ct);
+
+        _logger.LogInformation("EnableWorkersDevSubdomain -> {Status}", response.StatusCode);
+    }
 }

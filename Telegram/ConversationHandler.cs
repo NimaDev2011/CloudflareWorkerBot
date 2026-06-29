@@ -125,7 +125,14 @@ public sealed class ConversationHandler
         try
         {
             await bot.SendMessage(chatId,
-                "<b>Step 1/3:</b> Deploying Worker script...",
+                "<b>Step 1/4:</b> Enabling Workers.dev subdomain...",
+                parseMode: ParseMode.Html, cancellationToken: ct);
+
+            await _cloudflareApi.EnableWorkersDevSubdomainAsync(
+                session.ApiToken!, session.AccountId!, ct);
+
+            await bot.SendMessage(chatId,
+                "<b>Step 2/4:</b> Deploying Worker script...",
                 parseMode: ParseMode.Html, cancellationToken: ct);
 
             var scriptContent = WorkerScript.GetScript();
@@ -138,7 +145,7 @@ public sealed class ConversationHandler
             completed.Add("Worker script deployed");
 
             await bot.SendMessage(chatId,
-                "<b>Step 2/4:</b> Creating KV namespace...",
+                "<b>Step 3/4:</b> Creating KV namespace...",
                 parseMode: ParseMode.Html, cancellationToken: ct);
 
             var kvId = await _cloudflareApi.CreateKvNamespaceAsync(
@@ -147,7 +154,7 @@ public sealed class ConversationHandler
             completed.Add($"KV namespace '{kvName}' created");
 
             await bot.SendMessage(chatId,
-                "<b>Step 3/3:</b> Binding KV and setting Admin variable...",
+                "<b>Step 4/4:</b> Binding KV and setting Admin variable...",
                 parseMode: ParseMode.Html, cancellationToken: ct);
 
             var boundMetadata = WorkerScript.GetMetadataJson(kvId, session.AdminSecret);
