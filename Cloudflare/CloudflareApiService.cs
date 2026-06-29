@@ -106,10 +106,12 @@ public sealed class CloudflareApiService
             $"/client/v4/accounts/{accountId}/workers/scripts/{scriptName}/variables/{variableName}");
 
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiToken);
-        request.Content = new StringContent(
-            JsonSerializer.Serialize(new { name = variableName, text = variableValue }, JsonOptions),
-            Encoding.UTF8,
-            "application/json");
+
+        using var content = new MultipartFormDataContent();
+        content.Add(new StringContent(variableName, Encoding.UTF8, "text/plain"), "name");
+        content.Add(new StringContent(variableValue, Encoding.UTF8, "text/plain"), "text");
+
+        request.Content = content;
 
         var response = await _httpClient.SendAsync(request, ct);
         var body = await response.Content.ReadAsStringAsync(ct);
