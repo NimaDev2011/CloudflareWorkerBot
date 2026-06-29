@@ -169,8 +169,8 @@ public sealed class CloudflareApiService
     {
         var psi = new ProcessStartInfo
         {
-            FileName = "cmd",
-            Arguments = $"/c echo {secretValue} | npx wrangler secret put {secretName} --name {scriptName}",
+            FileName = "/bin/sh",
+            Arguments = $"-c \"echo '{secretValue}' | npx wrangler secret put {secretName} --name {scriptName}\"",
             RedirectStandardOutput = true,
             RedirectStandardError = true,
             UseShellExecute = false,
