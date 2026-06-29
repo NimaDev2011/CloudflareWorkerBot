@@ -125,14 +125,7 @@ public sealed class ConversationHandler
         try
         {
             await bot.SendMessage(chatId,
-                "<b>Step 1/5:</b> Enabling Workers.dev subdomain...",
-                parseMode: ParseMode.Html, cancellationToken: ct);
-
-            await _cloudflareApi.EnableWorkersDevSubdomainAsync(
-                session.ApiToken!, session.AccountId!, ct);
-
-            await bot.SendMessage(chatId,
-                "<b>Step 2/5:</b> Deploying Worker script...",
+                "<b>Step 1/5:</b> Deploying Worker script...",
                 parseMode: ParseMode.Html, cancellationToken: ct);
 
             var scriptContent = WorkerScript.GetScript();
@@ -145,7 +138,7 @@ public sealed class ConversationHandler
             completed.Add("Worker script deployed");
 
             await bot.SendMessage(chatId,
-                "<b>Step 3/5:</b> Creating KV namespace...",
+                "<b>Step 2/5:</b> Creating KV namespace...",
                 parseMode: ParseMode.Html, cancellationToken: ct);
 
             var kvId = await _cloudflareApi.CreateKvNamespaceAsync(
@@ -153,34 +146,43 @@ public sealed class ConversationHandler
 
             completed.Add($"KV namespace '{kvName}' created");
 
+            var subdomain = await _cloudflareApi.GetWorkersDevSubdomainAsync(
+                session.ApiToken!, session.AccountId!, ct);
+
+            var route = $"{session.WorkerName}.{subdomain}.workers.dev";
+
             await bot.SendMessage(chatId,
-                "<b>Step 4/5:</b> Binding KV namespace to Worker...",
+                "<b>Step 3/5:</b> Deploying with KV binding and route...",
                 parseMode: ParseMode.Html, cancellationToken: ct);
 
-            var boundMetadata = WorkerScript.GetMetadataJson(kvId);
-            await _cloudflareApi.DeployWorkerAsync(
-                session.ApiToken!, session.AccountId!, session.WorkerName!,
-                scriptContent, boundMetadata, ct);
+            var tempDir = Path.Combine(Path.GetTempPath(), $"worker-{Guid.NewGuid():N}");
+            Directory.CreateDirectory(tempDir);
+            var scriptPath = Path.Combine(tempDir, "worker.js");
+            await File.WriteAllTextAsync(scriptPath, scriptContent, ct);
 
+            var metadataPath = Path.Combine(tempDir, "metadata.json");
+            await File.WriteAllTextAsync(metadataPath, WorkerScript.GetMetadataJson(kvId), ct);
+
+            await _cloudflareApi.DeployWithRouteViaWranglerAsync(
+                session.ApiToken!, session.AccountId!, session.WorkerName!,
+                route, scriptPath, ct);
+
+            Directory.Delete(tempDir, true);
+
+            completed.Add("Worker deployed with route");
             completed.Add("KV namespace bound to Worker");
 
             await bot.SendMessage(chatId,
-                "<b>Step 5/5:</b> Setting Admin variable via Wrangler...",
+                "<b>Step 4/5:</b> Setting Admin secret...",
                 parseMode: ParseMode.Html, cancellationToken: ct);
 
             await _cloudflareApi.SetSecretViaWranglerAsync(
                 session.ApiToken!, session.AccountId!, session.WorkerName!,
                 "ADMIN", session.AdminSecret!, ct);
 
-            completed.Add("Admin variable configured");
+            completed.Add("Admin secret configured");
 
-            var subdomain = await _cloudflareApi.GetWorkersDevSubdomainAsync(
-                session.ApiToken!, session.AccountId!, ct);
-
-            await _cloudflareApi.EnableWorkersDevRouteAsync(
-                session.ApiToken!, session.AccountId!, session.WorkerName!, subdomain, ct);
-
-            var workerUrl = $"https://{session.WorkerName}.{subdomain}.workers.dev";
+            var workerUrl = $"https://{route}";
 
             var successMsg = $"""
                 <b>Deployment Complete!</b>
