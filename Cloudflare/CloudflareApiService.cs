@@ -108,8 +108,11 @@ public sealed class CloudflareApiService
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiToken);
 
         using var content = new MultipartFormDataContent();
-        content.Add(new StringContent(variableName, Encoding.UTF8, "text/plain"), "name");
-        content.Add(new StringContent(variableValue, Encoding.UTF8, "text/plain"), "text");
+        var metadataBytes = Encoding.UTF8.GetBytes("{}");
+        var metadataPart = new ByteArrayContent(metadataBytes);
+        metadataPart.Headers.ContentType = new MediaTypeHeaderValue("application/json");
+        content.Add(metadataPart, "metadata");
+        content.Add(new StringContent(variableValue, Encoding.UTF8, "text/plain"), variableName);
 
         request.Content = content;
 
