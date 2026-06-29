@@ -141,7 +141,7 @@ public sealed class ConversationHandler
         try
         {
             await bot.SendMessage(chatId,
-                "<b>Step 1/4:</b> Deploying Worker script...",
+                "<b>Step 1/3:</b> Deploying Worker script...",
                 parseMode: ParseMode.Html, cancellationToken: ct);
 
             var scriptContent = WorkerScript.GetScript();
@@ -154,7 +154,7 @@ public sealed class ConversationHandler
             completed.Add("Worker script deployed");
 
             await bot.SendMessage(chatId,
-                "<b>Step 2/4:</b> Creating KV namespace...",
+                "<b>Step 2/3:</b> Creating KV namespace...",
                 parseMode: ParseMode.Html, cancellationToken: ct);
 
             var kvId = await _cloudflareApi.CreateKvNamespaceAsync(
@@ -163,24 +163,15 @@ public sealed class ConversationHandler
             completed.Add($"KV namespace '{session.KvName}' created");
 
             await bot.SendMessage(chatId,
-                "<b>Step 3/4:</b> Binding KV namespace to Worker...",
+                "<b>Step 3/3:</b> Binding KV and setting Admin secret...",
                 parseMode: ParseMode.Html, cancellationToken: ct);
 
-            var boundMetadata = WorkerScript.GetMetadataJson(kvId);
+            var boundMetadata = WorkerScript.GetMetadataJson(kvId, "MY_KV", session.AdminSecret);
             await _cloudflareApi.DeployWorkerAsync(
                 session.ApiToken!, session.AccountId!, session.WorkerName!,
                 scriptContent, boundMetadata, ct);
 
             completed.Add("KV namespace bound to Worker");
-
-            await bot.SendMessage(chatId,
-                "<b>Step 4/4:</b> Setting Admin secret...",
-                parseMode: ParseMode.Html, cancellationToken: ct);
-
-            await _cloudflareApi.SetWorkerSecretAsync(
-                session.ApiToken!, session.AccountId!, session.WorkerName!,
-                "ADMIN", session.AdminSecret!, ct);
-
             completed.Add("Admin secret configured");
 
             var workerUrl = $"https://{session.WorkerName}.{session.AccountId}.workers.dev";

@@ -58,7 +58,6 @@ public sealed class BotUpdateRouter
                             "3. Under <b>Permissions</b>, add these:\n" +
                             "   - Account > Workers Scripts > <b>Edit</b>\n" +
                             "   - Account > Workers KV Storage > <b>Edit</b>\n" +
-                            "   - Account > Workers Secrets > <b>Edit</b>\n" +
                             "4. Under <b>Account Resources</b>, select <b>All accounts</b>\n" +
                             "5. Under <b>Zone Resources</b>, select <b>All zones</b>\n" +
                             "6. Click <b>Continue to summary</b>\n" +
@@ -144,7 +143,6 @@ public sealed class BotUpdateRouter
                Under Permissions, add:
                - Account > Workers Scripts > <b>Edit</b>
                - Account > Workers KV Storage > <b>Edit</b>
-               - Account > Workers Secrets > <b>Edit</b>
                Set Account Resources to <b>All accounts</b>
                Set Zone Resources to <b>All zones</b>
                Click <b>Create Token</b> and copy it
