@@ -180,10 +180,8 @@ public sealed class ConversationHandler
                 <b>To enable your Worker URL:</b>
                 1. Go to <code>dash.cloudflare.com</code>
                 2. Workers &amp; Pages > <b>{session.WorkerName}</b>
-                3. Settings > Domains &amp; Routes
-                4. Click <b>Add</b> > Select <b>Workers.dev</b>
-                5. Enable the route: <code>{session.WorkerName}.{subdomain}.workers.dev</code>
-                6. Click <b>Save</b>
+                3. Domains
+                4. Enable the url: <code>{session.WorkerName}.{subdomain}.workers.dev</code>
 
                 After enabling, your admin URL will be:
                 <code>https://{session.WorkerName}.{subdomain}.workers.dev/admin?key={session.AdminSecret}</code>
