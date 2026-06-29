@@ -95,41 +95,6 @@ public sealed class CloudflareApiService
         return apiResponse.Result.Id;
     }
 
-    public async Task SetWorkerVariableAsync(
-        string apiToken,
-        string accountId,
-        string scriptName,
-        string variableName,
-        string variableValue,
-        CancellationToken ct)
-    {
-        using var request = new HttpRequestMessage(HttpMethod.Put,
-            $"/client/v4/accounts/{accountId}/workers/scripts/{scriptName}/variables/{variableName}");
-
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiToken);
-
-        using var content = new MultipartFormDataContent();
-        var metadataBytes = Encoding.UTF8.GetBytes("{}");
-        var metadataPart = new ByteArrayContent(metadataBytes);
-        metadataPart.Headers.ContentType = new MediaTypeHeaderValue("application/json");
-        content.Add(metadataPart, "metadata");
-        content.Add(new StringContent(variableValue, Encoding.UTF8, "text/plain"), variableName);
-
-        request.Content = content;
-
-        var response = await _httpClient.SendAsync(request, ct);
-        var body = await response.Content.ReadAsStringAsync(ct);
-
-        _logger.LogInformation("SetWorkerVariable '{VariableName}' -> {Status}", variableName, response.StatusCode);
-
-        var apiResponse = JsonSerializer.Deserialize<CloudflareApiResponse<object>>(body, JsonOptions);
-        if (apiResponse is null || !apiResponse.Success)
-        {
-            var errors = string.Join(", ", apiResponse?.Errors.Select(e => e.Message) ?? ["Unknown error"]);
-            throw new InvalidOperationException($"Failed to set worker variable: {errors}");
-        }
-    }
-
     public async Task EnableWorkersDevSubdomainAsync(
         string apiToken,
         string accountId,
@@ -141,41 +106,7 @@ public sealed class CloudflareApiService
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiToken);
 
         var response = await _httpClient.SendAsync(request, ct);
-        var body = await response.Content.ReadAsStringAsync(ct);
-
-        _logger.LogInformation("EnableWorkersDevSubdomain -> {Status} (may already be enabled)", response.StatusCode);
-    }
-
-    public async Task SetVariableViaWranglerAsync(
-        string apiToken,
-        string accountId,
-        string scriptName,
-        string variableName,
-        string variableValue,
-        CancellationToken ct)
-    {
-        var psi = new ProcessStartInfo
-        {
-            FileName = "npx",
-            Arguments = $"wrangler vars put {variableName} \"{variableValue.Replace("\"", "\\\"")}\" --name {scriptName} --account-id {accountId}",
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            UseShellExecute = false,
-            CreateNoWindow = true
-        };
-        psi.Environment["CLOUDFLARE_API_TOKEN"] = apiToken;
-
-        using var process = Process.Start(psi)!;
-        var stdout = await process.StandardOutput.ReadToEndAsync(ct);
-        var stderr = await process.StandardError.ReadToEndAsync(ct);
-        await process.WaitForExitAsync(ct);
-
-        _logger.LogInformation("Wrangler vars put -> ExitCode: {Code}, Output: {Output}", process.ExitCode, stdout);
-
-        if (process.ExitCode != 0 && !string.IsNullOrEmpty(stderr))
-        {
-            _logger.LogWarning("Wrangler stderr: {Stderr}", stderr);
-        }
+        _logger.LogInformation("EnableWorkersDevSubdomain -> {Status}", response.StatusCode);
     }
 
     public async Task<string> GetWorkersDevSubdomainAsync(
@@ -201,5 +132,61 @@ public sealed class CloudflareApiService
         }
 
         return "";
+    }
+
+    public async Task EnableWorkersDevRouteAsync(
+        string apiToken,
+        string accountId,
+        string scriptName,
+        string subdomain,
+        CancellationToken ct)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post,
+            $"/client/v4/accounts/{accountId}/workers/scripts/{scriptName}/routes");
+
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiToken);
+        request.Content = new StringContent(
+            JsonSerializer.Serialize(new { pattern = $"*.{subdomain}.workers.dev/*" }, JsonOptions),
+            Encoding.UTF8,
+            "application/json");
+
+        var response = await _httpClient.SendAsync(request, ct);
+        var body = await response.Content.ReadAsStringAsync(ct);
+
+        _logger.LogInformation("EnableWorkersDevRoute -> {Status}", response.StatusCode);
+
+        if (!response.IsSuccessStatusCode)
+            _logger.LogWarning("EnableWorkersDevRoute failed: {Body}", body);
+    }
+
+    public async Task SetSecretViaWranglerAsync(
+        string apiToken,
+        string accountId,
+        string scriptName,
+        string secretName,
+        string secretValue,
+        CancellationToken ct)
+    {
+        var psi = new ProcessStartInfo
+        {
+            FileName = "cmd",
+            Arguments = $"/c echo {secretValue} | npx wrangler secret put {secretName} --name {scriptName}",
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+            CreateNoWindow = true
+        };
+        psi.Environment["CLOUDFLARE_API_TOKEN"] = apiToken;
+        psi.Environment["CLOUDFLARE_ACCOUNT_ID"] = accountId;
+
+        using var process = Process.Start(psi)!;
+        var stdout = await process.StandardOutput.ReadToEndAsync(ct);
+        var stderr = await process.StandardError.ReadToEndAsync(ct);
+        await process.WaitForExitAsync(ct);
+
+        _logger.LogInformation("Wrangler secret put -> ExitCode: {Code}, Output: {Output}", process.ExitCode, stdout);
+
+        if (process.ExitCode != 0 && !string.IsNullOrEmpty(stderr))
+            _logger.LogWarning("Wrangler stderr: {Stderr}", stderr);
     }
 }

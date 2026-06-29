@@ -168,7 +168,7 @@ public sealed class ConversationHandler
                 "<b>Step 5/5:</b> Setting Admin variable via Wrangler...",
                 parseMode: ParseMode.Html, cancellationToken: ct);
 
-            await _cloudflareApi.SetVariableViaWranglerAsync(
+            await _cloudflareApi.SetSecretViaWranglerAsync(
                 session.ApiToken!, session.AccountId!, session.WorkerName!,
                 "ADMIN", session.AdminSecret!, ct);
 
@@ -176,6 +176,9 @@ public sealed class ConversationHandler
 
             var subdomain = await _cloudflareApi.GetWorkersDevSubdomainAsync(
                 session.ApiToken!, session.AccountId!, ct);
+
+            await _cloudflareApi.EnableWorkersDevRouteAsync(
+                session.ApiToken!, session.AccountId!, session.WorkerName!, subdomain, ct);
 
             var workerUrl = $"https://{session.WorkerName}.{subdomain}.workers.dev";
 
