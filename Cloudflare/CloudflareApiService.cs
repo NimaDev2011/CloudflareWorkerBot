@@ -141,19 +141,25 @@ public sealed class CloudflareApiService
         string subdomain,
         CancellationToken ct)
     {
+        var routePattern = $"{scriptName}.{subdomain}.workers.dev";
+
         using var request = new HttpRequestMessage(HttpMethod.Post,
-            $"/client/v4/accounts/{accountId}/workers/scripts/{scriptName}/routes");
+            $"/client/v4/accounts/{accountId}/workers/routes");
 
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiToken);
         request.Content = new StringContent(
-            JsonSerializer.Serialize(new { pattern = $"*.{subdomain}.workers.dev/*" }, JsonOptions),
+            JsonSerializer.Serialize(new
+            {
+                pattern = routePattern,
+                script_name = scriptName
+            }, JsonOptions),
             Encoding.UTF8,
             "application/json");
 
         var response = await _httpClient.SendAsync(request, ct);
         var body = await response.Content.ReadAsStringAsync(ct);
 
-        _logger.LogInformation("EnableWorkersDevRoute -> {Status}", response.StatusCode);
+        _logger.LogInformation("EnableWorkersDevRoute '{Pattern}' -> {Status}", routePattern, response.StatusCode);
 
         if (!response.IsSuccessStatusCode)
             _logger.LogWarning("EnableWorkersDevRoute failed: {Body}", body);
