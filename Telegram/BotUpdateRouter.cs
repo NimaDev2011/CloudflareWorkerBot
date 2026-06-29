@@ -151,12 +151,11 @@ public sealed class BotUpdateRouter
                Go to <code>https://dash.cloudflare.com</code>
                Copy the Account ID from the right sidebar
 
-            <b>The 5 steps after /start:</b>
+            <b>The 4 steps after /start:</b>
               1. Paste your API Token
               2. Paste your Account ID
               3. Choose a Worker name (lowercase, hyphens, 3-63 chars)
               4. Enter an Admin secret value
-              5. Enter a KV namespace name
 
             The bot then deploys everything automatically and gives you the Worker URL.
             """;

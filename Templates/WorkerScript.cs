@@ -1,5 +1,3 @@
-using System.Text.Json;
-
 namespace CloudflareWorkerBot.Templates;
 
 public static class WorkerScript
@@ -13,21 +11,17 @@ public static class WorkerScript
         return File.ReadAllText(path);
     }
 
-    public static string GetMetadataJson(string? kvNamespaceId = null, string kvBindingName = "MY_KV", string? adminValue = null)
+    public static string GetMetadataJson(string? kvNamespaceId = null)
     {
         var bindings = kvNamespaceId is not null
-            ? $"\"bindings\":[{{\"name\":\"{kvBindingName}\",\"type\":\"kv_namespace\",\"namespace_id\":\"{kvNamespaceId}\"}}]"
+            ? $"\"bindings\":[{{\"name\":\"KV\",\"type\":\"kv_namespace\",\"namespace_id\":\"{kvNamespaceId}\"}}]"
             : "\"bindings\":[]";
-
-        var adminVar = adminValue is not null
-            ? $",\"vars\":{{\"ADMIN\":\"{adminValue.Replace("\"", "\\\"")}\"}}"
-            : "";
 
         return $$"""
             {
               "main_module": "worker.js",
               "compatibility_date": "{{DateTime.UtcNow:yyyy-MM-dd}}",
-              {{bindings}}{{adminVar}}
+              {{bindings}}
             }
             """;
     }

@@ -46,9 +46,6 @@ public sealed class ConversationHandler
                 case ConversationStep.AdminSecret:
                     await HandleAdminSecretStep(bot, chatId, session, text, ct);
                     break;
-                case ConversationStep.KvName:
-                    await HandleKvNameStep(bot, chatId, session, text, ct);
-                    break;
             }
         }
         catch (Exception ex)
@@ -101,7 +98,7 @@ public sealed class ConversationHandler
         session.WorkerName = input;
         session.CurrentStep = ConversationStep.AdminSecret;
         await bot.SendMessage(chatId,
-            "<b>Worker name saved!</b>\n\nPlease enter an <b>Admin secret value</b> (stored as the ADMIN environment variable):",
+            "<b>Worker name saved!</b>\n\nPlease enter an <b>Admin secret value</b> (stored as the ADMIN variable):",
             parseMode: ParseMode.Html, cancellationToken: ct);
     }
 
@@ -113,20 +110,6 @@ public sealed class ConversationHandler
             return;
         }
         session.AdminSecret = input;
-        session.CurrentStep = ConversationStep.KvName;
-        await bot.SendMessage(chatId,
-            "<b>Admin secret saved!</b>\n\nPlease enter a <b>KV namespace name</b>:",
-            parseMode: ParseMode.Html, cancellationToken: ct);
-    }
-
-    private async Task HandleKvNameStep(ITelegramBotClient bot, long chatId, UserSession session, string input, CancellationToken ct)
-    {
-        if (string.IsNullOrWhiteSpace(input))
-        {
-            await bot.SendMessage(chatId, "Please enter a valid KV namespace name.", cancellationToken: ct);
-            return;
-        }
-        session.KvName = input;
         session.CurrentStep = ConversationStep.Deploying;
         await bot.SendMessage(chatId,
             "<b>All data collected!</b>\n\nStarting deployment pipeline...",
@@ -137,11 +120,12 @@ public sealed class ConversationHandler
     private async Task RunDeploymentAsync(ITelegramBotClient bot, long chatId, UserSession session, CancellationToken ct)
     {
         var completed = new List<string>();
+        var kvName = $"kv-{Guid.NewGuid():N[..8]}";
 
         try
         {
             await bot.SendMessage(chatId,
-                "<b>Step 1/3:</b> Deploying Worker script...",
+                "<b>Step 1/4:</b> Deploying Worker script...",
                 parseMode: ParseMode.Html, cancellationToken: ct);
 
             var scriptContent = WorkerScript.GetScript();
@@ -154,25 +138,34 @@ public sealed class ConversationHandler
             completed.Add("Worker script deployed");
 
             await bot.SendMessage(chatId,
-                "<b>Step 2/3:</b> Creating KV namespace...",
+                "<b>Step 2/4:</b> Creating KV namespace...",
                 parseMode: ParseMode.Html, cancellationToken: ct);
 
             var kvId = await _cloudflareApi.CreateKvNamespaceAsync(
-                session.ApiToken!, session.AccountId!, session.KvName!, ct);
+                session.ApiToken!, session.AccountId!, kvName, ct);
 
-            completed.Add($"KV namespace '{session.KvName}' created");
+            completed.Add($"KV namespace '{kvName}' created");
 
             await bot.SendMessage(chatId,
-                "<b>Step 3/3:</b> Binding KV and setting Admin secret...",
+                "<b>Step 3/4:</b> Binding KV namespace to Worker...",
                 parseMode: ParseMode.Html, cancellationToken: ct);
 
-            var boundMetadata = WorkerScript.GetMetadataJson(kvId, "MY_KV", session.AdminSecret);
+            var boundMetadata = WorkerScript.GetMetadataJson(kvId);
             await _cloudflareApi.DeployWorkerAsync(
                 session.ApiToken!, session.AccountId!, session.WorkerName!,
                 scriptContent, boundMetadata, ct);
 
             completed.Add("KV namespace bound to Worker");
-            completed.Add("Admin secret configured");
+
+            await bot.SendMessage(chatId,
+                "<b>Step 4/4:</b> Setting Admin variable...",
+                parseMode: ParseMode.Html, cancellationToken: ct);
+
+            await _cloudflareApi.SetWorkerVariableAsync(
+                session.ApiToken!, session.AccountId!, session.WorkerName!,
+                "ADMIN", session.AdminSecret!, ct);
+
+            completed.Add("Admin variable configured");
 
             var workerUrl = $"https://{session.WorkerName}.{session.AccountId}.workers.dev";
             var adminUrl = $"{workerUrl}/admin?key={session.AdminSecret}";

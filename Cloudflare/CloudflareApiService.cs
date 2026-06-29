@@ -94,33 +94,33 @@ public sealed class CloudflareApiService
         return apiResponse.Result.Id;
     }
 
-    public async Task SetWorkerSecretAsync(
+    public async Task SetWorkerVariableAsync(
         string apiToken,
         string accountId,
         string scriptName,
-        string secretName,
-        string secretValue,
+        string variableName,
+        string variableValue,
         CancellationToken ct)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Post,
-            $"/client/v4/accounts/{accountId}/workers/scripts/{scriptName}/secrets");
+        using var request = new HttpRequestMessage(HttpMethod.Put,
+            $"/client/v4/accounts/{accountId}/workers/scripts/{scriptName}/variables/{variableName}");
 
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiToken);
         request.Content = new StringContent(
-            JsonSerializer.Serialize(new { name = secretName, text = secretValue }, JsonOptions),
+            JsonSerializer.Serialize(new { name = variableName, text = variableValue }, JsonOptions),
             Encoding.UTF8,
             "application/json");
 
         var response = await _httpClient.SendAsync(request, ct);
         var body = await response.Content.ReadAsStringAsync(ct);
 
-        _logger.LogInformation("SetWorkerSecret '{SecretName}' -> {Status}", secretName, response.StatusCode);
+        _logger.LogInformation("SetWorkerVariable '{VariableName}' -> {Status}", variableName, response.StatusCode);
 
-        var apiResponse = JsonSerializer.Deserialize<CloudflareApiResponse<SecretResult>>(body, JsonOptions);
+        var apiResponse = JsonSerializer.Deserialize<CloudflareApiResponse<object>>(body, JsonOptions);
         if (apiResponse is null || !apiResponse.Success)
         {
             var errors = string.Join(", ", apiResponse?.Errors.Select(e => e.Message) ?? ["Unknown error"]);
-            throw new InvalidOperationException($"Failed to set worker secret: {errors}");
+            throw new InvalidOperationException($"Failed to set worker variable: {errors}");
         }
     }
 }
