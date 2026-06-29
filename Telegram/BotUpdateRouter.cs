@@ -55,7 +55,10 @@ public sealed class BotUpdateRouter
                             "<b>Step 2: Create an API Token</b>\n" +
                             "1. Go to <code>https://dash.cloudflare.com/profile/api-tokens</code>\n" +
                             "2. Click <b>Create Token</b>\n" +
-                            "3. Click <b>Use template</b> next to <b>Edit Cloudflare Workers</b>\n" +
+                            "3. Under <b>Permissions</b>, add these:\n" +
+                            "   - Account > Workers Scripts > <b>Edit</b>\n" +
+                            "   - Account > Workers KV Storage > <b>Edit</b>\n" +
+                            "   - Account > Workers Secrets > <b>Edit</b>\n" +
                             "4. Under <b>Account Resources</b>, select <b>All accounts</b>\n" +
                             "5. Under <b>Zone Resources</b>, select <b>All zones</b>\n" +
                             "6. Click <b>Continue to summary</b>\n" +
@@ -138,7 +141,10 @@ public sealed class BotUpdateRouter
             2. An API Token:
                Go to <code>https://dash.cloudflare.com/profile/api-tokens</code>
                Click <b>Create Token</b>
-               Click <b>Use template</b> next to <b>Edit Cloudflare Workers</b>
+               Under Permissions, add:
+               - Account > Workers Scripts > <b>Edit</b>
+               - Account > Workers KV Storage > <b>Edit</b>
+               - Account > Workers Secrets > <b>Edit</b>
                Set Account Resources to <b>All accounts</b>
                Set Zone Resources to <b>All zones</b>
                Click <b>Create Token</b> and copy it
