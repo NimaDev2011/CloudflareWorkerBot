@@ -145,7 +145,7 @@ public sealed class ConversationHandler
         session.CurrentStep = ConversationStep.AccountId;
         await bot.SendMessage(chatId,
             "<b>API Token saved!</b>\n\nNow send me your <b>Account ID</b>.\n" +
-            "Find it at <code>dash.cloudflare.com</code> in the right sidebar under Account Details:",
+            "Find it at <code>dash.cloudflare.com</code> at the right of your email click the <b>3 Dots</b> menu and select the first option <b>Copy Account ID</b>:",
             parseMode: ParseMode.Html, cancellationToken: ct);
     }
 
