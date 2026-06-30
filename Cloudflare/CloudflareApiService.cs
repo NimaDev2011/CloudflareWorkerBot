@@ -80,11 +80,15 @@ public sealed class CloudflareApiService
     public async Task EnableWorkersDevAsync(
         string apiToken, string accountId, string scriptName, CancellationToken ct)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Patch,
-            $"/client/v4/accounts/{accountId}/workers/scripts/{scriptName}/settings");
+        using var request = new HttpRequestMessage(HttpMethod.Put,
+            $"/client/v4/accounts/{accountId}/workers/workers/{scriptName}");
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiToken);
         request.Content = new StringContent(
-            JsonSerializer.Serialize(new { workers_dev = true }, JsonOptions), Encoding.UTF8, "application/json");
+            JsonSerializer.Serialize(new
+            {
+                name = scriptName,
+                subdomain = new { enabled = true }
+            }, JsonOptions), Encoding.UTF8, "application/json");
 
         var response = await _httpClient.SendAsync(request, ct);
         var body = await response.Content.ReadAsStringAsync(ct);
