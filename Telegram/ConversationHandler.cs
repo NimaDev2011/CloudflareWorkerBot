@@ -135,6 +135,9 @@ public sealed class ConversationHandler
                 session.ApiToken!, session.AccountId!, session.WorkerName!,
                 scriptContent, metadataJson, ct);
 
+            await _cloudflareApi.EnableWorkersDevAsync(
+                session.ApiToken!, session.AccountId!, session.WorkerName!, ct);
+
             completed.Add("Worker script deployed");
 
             await bot.SendMessage(chatId,

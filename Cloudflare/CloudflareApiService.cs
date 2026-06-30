@@ -77,6 +77,27 @@ public sealed class CloudflareApiService
         return apiResponse.Result.Id;
     }
 
+    public async Task EnableWorkersDevAsync(
+        string apiToken, string accountId, string scriptName, CancellationToken ct)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Patch,
+            $"/client/v4/accounts/{accountId}/workers/scripts/{scriptName}/settings");
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiToken);
+        request.Content = new StringContent(
+            JsonSerializer.Serialize(new { workers_dev = true }, JsonOptions), Encoding.UTF8, "application/json");
+
+        var response = await _httpClient.SendAsync(request, ct);
+        var body = await response.Content.ReadAsStringAsync(ct);
+        _logger.LogInformation("EnableWorkersDev {ScriptName} -> {Status}", scriptName, response.StatusCode);
+
+        var apiResponse = JsonSerializer.Deserialize<CloudflareApiResponse<object>>(body, JsonOptions);
+        if (apiResponse is null || !apiResponse.Success)
+        {
+            var errors = string.Join(", ", apiResponse?.Errors.Select(e => e.Message) ?? ["Unknown error"]);
+            _logger.LogWarning("Failed to enable workers.dev: {Errors}", errors);
+        }
+    }
+
     public async Task<string> GetWorkersDevSubdomainAsync(
         string apiToken, string accountId, CancellationToken ct)
     {
