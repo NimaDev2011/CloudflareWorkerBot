@@ -37,6 +37,9 @@ public sealed class ConversationHandler
                 case ConversationStep.AuthChoice:
                     await HandleAuthChoiceStep(bot, chatId, session, text, ct);
                     break;
+                case ConversationStep.Email:
+                    await HandleEmailStep(bot, chatId, session, text, ct);
+                    break;
                 case ConversationStep.ApiToken:
                     await HandleApiTokenStep(bot, chatId, session, text, ct);
                     break;
@@ -69,12 +72,10 @@ public sealed class ConversationHandler
         if (input == "1")
         {
             session.UseGlobalApiKey = true;
-            session.CurrentStep = ConversationStep.GlobalApiKey;
+            session.CurrentStep = ConversationStep.Email;
             await bot.SendMessage(chatId,
                 "<b>Global API Key selected!</b>\n\n" +
-                "Go to <code>dash.cloudflare.com/profile/api-tokens</code>\n" +
-                "Scroll to <b>API Keys</b> > click <b>View</b> next to Global API Key\n" +
-                "Enter your password to reveal it, then send it here:",
+                "First, send me the <b>email</b> you used to sign up for Cloudflare:",
                 parseMode: ParseMode.Html, cancellationToken: ct);
         }
         else if (input == "2")
@@ -98,6 +99,23 @@ public sealed class ConversationHandler
             await bot.SendMessage(chatId, "Please send <b>1</b> or <b>2</b>:",
                 parseMode: ParseMode.Html, cancellationToken: ct);
         }
+    }
+
+    private async Task HandleEmailStep(ITelegramBotClient bot, long chatId, UserSession session, string input, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(input) || !input.Contains('@'))
+        {
+            await bot.SendMessage(chatId, "Please enter a valid email address.", cancellationToken: ct);
+            return;
+        }
+        session.Email = input;
+        session.CurrentStep = ConversationStep.GlobalApiKey;
+        await bot.SendMessage(chatId,
+            "<b>Email saved!</b>\n\n" +
+            "Now go to <code>dash.cloudflare.com/profile/api-tokens</code>\n" +
+            "Scroll to <b>API Keys</b> > click <b>View</b> next to Global API Key\n" +
+            "Enter your password to reveal it, then send it here:",
+            parseMode: ParseMode.Html, cancellationToken: ct);
     }
 
     private async Task HandleGlobalApiKeyStep(ITelegramBotClient bot, long chatId, UserSession session, string input, CancellationToken ct)
@@ -192,10 +210,11 @@ public sealed class ConversationHandler
 
             await _cloudflareApi.DeployWorkerAsync(
                 session.ApiToken!, session.AccountId!, session.WorkerName!,
-                scriptContent, metadataJson, ct);
+                scriptContent, metadataJson, session.UseGlobalApiKey, session.Email, ct);
 
             await _cloudflareApi.EnableWorkersDevAsync(
-                session.ApiToken!, session.AccountId!, session.WorkerName!, ct);
+                session.ApiToken!, session.AccountId!, session.WorkerName!,
+                session.UseGlobalApiKey, session.Email, ct);
 
             completed.Add("Worker script deployed");
 
@@ -204,7 +223,8 @@ public sealed class ConversationHandler
                 parseMode: ParseMode.Html, cancellationToken: ct);
 
             var kvId = await _cloudflareApi.CreateKvNamespaceAsync(
-                session.ApiToken!, session.AccountId!, kvName, ct);
+                session.ApiToken!, session.AccountId!, kvName,
+                session.UseGlobalApiKey, session.Email, ct);
 
             completed.Add($"KV namespace '{kvName}' created");
 
@@ -215,7 +235,7 @@ public sealed class ConversationHandler
             var boundMetadata = WorkerScript.GetMetadataJson(kvId);
             await _cloudflareApi.DeployWorkerAsync(
                 session.ApiToken!, session.AccountId!, session.WorkerName!,
-                scriptContent, boundMetadata, ct);
+                scriptContent, boundMetadata, session.UseGlobalApiKey, session.Email, ct);
 
             completed.Add("KV namespace bound to Worker");
 
@@ -225,12 +245,12 @@ public sealed class ConversationHandler
 
             await _cloudflareApi.SetSecretViaWranglerAsync(
                 session.ApiToken!, session.AccountId!, session.WorkerName!,
-                "ADMIN", session.AdminSecret!, ct);
+                "ADMIN", session.AdminSecret!, session.UseGlobalApiKey, session.Email, ct);
 
             completed.Add("Admin secret configured");
 
             var subdomain = await _cloudflareApi.GetWorkersDevSubdomainAsync(
-                session.ApiToken!, session.AccountId!, ct);
+                session.ApiToken!, session.AccountId!, session.UseGlobalApiKey, session.Email, ct);
 
             var successMsg = $"""
                 <b>Deployment Complete!</b>

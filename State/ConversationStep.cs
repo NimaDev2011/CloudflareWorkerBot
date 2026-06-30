@@ -4,6 +4,7 @@ public enum ConversationStep
 {
     Start,
     AuthChoice,
+    Email,
     ApiToken,
     GlobalApiKey,
     AccountId,
