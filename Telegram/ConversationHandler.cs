@@ -177,13 +177,7 @@ public sealed class ConversationHandler
 
                 <b>Worker name:</b> <code>{session.WorkerName}</code>
 
-                <b>To enable your Worker URL:</b>
-                1. Go to <code>dash.cloudflare.com</code>
-                2. Workers &amp; Pages > <b>{session.WorkerName}</b>
-                3. Domains
-                4. Enable the url: <code>{session.WorkerName}.{subdomain}.workers.dev</code>
-
-                After enabling, your admin URL will be:
+                <b>Your Worker URL:</b>
                 <code>https://{session.WorkerName}.{subdomain}.workers.dev/admin?key={session.AdminSecret}</code>
 
                 Send /start to deploy another Worker.

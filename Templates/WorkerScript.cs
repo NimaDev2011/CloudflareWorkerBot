@@ -21,6 +21,7 @@ public static class WorkerScript
             {
               "main_module": "worker.js",
               "compatibility_date": "{{DateTime.UtcNow:yyyy-MM-dd}}",
+              "workers_dev": true,
               {{bindings}}
             }
             """;
