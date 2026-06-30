@@ -41,29 +41,21 @@ public sealed class BotUpdateRouter
                     case "/start":
                         _sessionManager.ResetSession(userId);
                         var session = _sessionManager.GetOrCreateSession(userId);
-                        session.CurrentStep = ConversationStep.ApiToken;
+                        session.CurrentStep = ConversationStep.AuthChoice;
                         session.LastActivity = DateTime.UtcNow;
                         await bot.SendMessage(chatId,
                             "<b>Welcome to CloudflareWorkerBot!</b>\n\n" +
-                            "This bot deploys a working Edge Tunnel Panel on Cloundflare\n\n" +
-                            "<b>Before we start, you need a Cloudflare account and an API token.</b>\n\n" +
-                            "<b>Step 1: Create a Cloudflare account</b>\n" +
-                            "1. Go to <code>https://dash.cloudflare.com/sign-up</code>\n" +
-                            "2. Enter your email and create a password\n" +
-                            "3. Verify your email\n" +
-                            "4. You now have a free Cloudflare account\n\n" +
-                            "<b>Step 2: Create an API Token</b>\n" +
-                            "1. In the Cloundflare dashboard, go to Manage Account > Account API Tokens\n" +
-                            "2. Click <b>Create Token</b>\n" +
-                            "3. In <b>Permissions policies</b>, search for and add:\n" +
-                            "   - Workers Scripts > <b>Edit</b>\n" +
-                            "   - Workers KV Storage > <b>Edit</b>\n" +
-                            "4. Click <b>Review token</b>\n" +
-                            "5. Click <b>Create Token</b>\n" +
-                            "6. <b>Copy the Your API Token immediately</b> - you will only see it once and <b>dont click Confirm yet</b>\n\n" +
-                            "<b>Step 3: Copy your Account ID from the same API page</b>\n" +
-                            "1. Copy the Account ID\n\n" +
-                            "<b>Now send me your API Token:</b>",
+                            "This bot deploys a Cloudflare Worker to your account.\n\n" +
+                            "<b>You need a free Cloudflare account.</b> If you don't have one:\n" +
+                            "Go to <code>https://dash.cloudflare.com/sign-up</code>\n\n" +
+                            "<b>How would you like to authenticate?</b>\n\n" +
+                            "<b>1 - Global API Key</b> (easier)\n" +
+                            "Just one value to copy. Go to:\n" +
+                            "<code>dash.cloudflare.com/profile/api-tokens</code>\n" +
+                            "Scroll down to <b>API Keys</b> > click <b>View</b> next to Global API Key\n\n" +
+                            "<b>2 - API Token</b> (more secure)\n" +
+                            "Requires creating a token with specific permissions.\n\n" +
+                            "Send <b>1</b> or <b>2</b>:",
                             parseMode: ParseMode.Html, cancellationToken: ct);
                         return;
 
@@ -115,45 +107,48 @@ public sealed class BotUpdateRouter
             <b>CloudflareWorkerBot - Help</b>
 
             <b>What does this bot do?</b>
-            This bot deploys a Cloudflare Worker to your account. It creates:
-              1. A Worker with a main route, an /admin route, and a /health route
-              2. A KV namespace for storage
-              3. A secure ADMIN environment variable
-              4. Binds the KV namespace to the Worker
+            This bot deploys a Cloudflare Worker to your account with:
+              - A Worker with admin panel and health check
+              - A KV namespace for storage
+              - A secure ADMIN password
 
             <b>Commands:</b>
-              /start  - Deploy a new Worker (guided setup)
-              /status - Check your current progress
+              /start  - Deploy a new Worker
+              /status - Check your progress
               /help   - Show this message
               /cancel - Cancel current session
-              /reset  - Same as /cancel
 
-            <b>What you need before starting:</b>
+            <b>What you need:</b>
 
-            1. A Cloudflare account (free):
-               Go to <code>https://dash.cloudflare.com/sign-up</code>
+            1. A free Cloudflare account:
+               <code>https://dash.cloudflare.com/sign-up</code>
 
-            2. An API Token:
-               Go to <code>https://dash.cloudflare.com/profile/api-tokens</code>
-               Click <b>Create Token</b>
-               Under Permissions, add:
+            2. Authentication (choose one):
+
+            <b>Option A: Global API Key (easier)</b>
+            1. Go to <code>dash.cloudflare.com/profile/api-tokens</code>
+            2. Scroll to <b>API Keys</b> section
+            3. Click <b>View</b> next to Global API Key
+            4. Enter your password to reveal it
+            5. Copy the key
+
+            <b>Option B: API Token (more secure)</b>
+            1. Go to <code>dash.cloudflare.com/profile/api-tokens</code>
+            2. Click <b>Create Token</b>
+            3. Click <b>Get started</b> next to Custom token
+            4. Under Token name, enter anything (e.g. "worker-bot")
+            5. Under Permissions, add:
                - Account > Workers Scripts > <b>Edit</b>
                - Account > Workers KV Storage > <b>Edit</b>
-               Set Account Resources to <b>All accounts</b>
-               Set Zone Resources to <b>All zones</b>
-               Click <b>Create Token</b> and copy it
+            6. Under Account resources, select <b>All accounts</b>
+            7. Click <b>Continue to summary</b> then <b>Create Token</b>
+            8. Copy the token immediately (shown only once!)
 
             3. Your Account ID:
-               Go to <code>https://dash.cloudflare.com</code>
-               Copy the Account ID from the right sidebar
+               Go to <code>dash.cloudflare.com</code>
+               Your Account ID is in the right sidebar under <b>Account Details</b>
 
-            <b>The 4 steps after /start:</b>
-              1. Paste your API Token
-              2. Paste your Account ID
-              3. Choose a Worker name (lowercase, hyphens, 3-63 chars)
-              4. Enter an Admin secret value
-
-            The bot then deploys everything automatically and gives you the Worker URL.
+            Send /start to begin deployment.
             """;
 
         await bot.SendMessage(chatId, helpMessage,

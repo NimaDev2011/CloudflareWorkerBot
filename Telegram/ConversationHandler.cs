@@ -34,8 +34,14 @@ public sealed class ConversationHandler
         {
             switch (session.CurrentStep)
             {
+                case ConversationStep.AuthChoice:
+                    await HandleAuthChoiceStep(bot, chatId, session, text, ct);
+                    break;
                 case ConversationStep.ApiToken:
                     await HandleApiTokenStep(bot, chatId, session, text, ct);
+                    break;
+                case ConversationStep.GlobalApiKey:
+                    await HandleGlobalApiKeyStep(bot, chatId, session, text, ct);
                     break;
                 case ConversationStep.AccountId:
                     await HandleAccountIdStep(bot, chatId, session, text, ct);
@@ -58,6 +64,58 @@ public sealed class ConversationHandler
         }
     }
 
+    private async Task HandleAuthChoiceStep(ITelegramBotClient bot, long chatId, UserSession session, string input, CancellationToken ct)
+    {
+        if (input == "1")
+        {
+            session.UseGlobalApiKey = true;
+            session.CurrentStep = ConversationStep.GlobalApiKey;
+            await bot.SendMessage(chatId,
+                "<b>Global API Key selected!</b>\n\n" +
+                "Go to <code>dash.cloudflare.com/profile/api-tokens</code>\n" +
+                "Scroll to <b>API Keys</b> > click <b>View</b> next to Global API Key\n" +
+                "Enter your password to reveal it, then send it here:",
+                parseMode: ParseMode.Html, cancellationToken: ct);
+        }
+        else if (input == "2")
+        {
+            session.UseGlobalApiKey = false;
+            session.CurrentStep = ConversationStep.ApiToken;
+            await bot.SendMessage(chatId,
+                "<b>API Token selected!</b>\n\n" +
+                "Go to <code>dash.cloudflare.com/profile/api-tokens</code>\n" +
+                "Click <b>Create Token</b> > <b>Get started</b> next to Custom token\n\n" +
+                "Set permissions:\n" +
+                "- Account > Workers Scripts > <b>Edit</b>\n" +
+                "- Account > Workers KV Storage > <b>Edit</b>\n\n" +
+                "Set Account resources to <b>All accounts</b>\n" +
+                "Click <b>Continue to summary</b> > <b>Create Token</b>\n\n" +
+                "Send me the token (shown only once!):",
+                parseMode: ParseMode.Html, cancellationToken: ct);
+        }
+        else
+        {
+            await bot.SendMessage(chatId, "Please send <b>1</b> or <b>2</b>:",
+                parseMode: ParseMode.Html, cancellationToken: ct);
+        }
+    }
+
+    private async Task HandleGlobalApiKeyStep(ITelegramBotClient bot, long chatId, UserSession session, string input, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(input))
+        {
+            await bot.SendMessage(chatId, "Please enter a valid Global API Key.", cancellationToken: ct);
+            return;
+        }
+        session.ApiToken = input;
+        session.CurrentStep = ConversationStep.AccountId;
+        await bot.SendMessage(chatId,
+            "<b>Global API Key saved!</b>\n\n" +
+            "Now send me your <b>Account ID</b>.\n" +
+            "Find it at <code>dash.cloudflare.com</code> in the right sidebar under Account Details:",
+            parseMode: ParseMode.Html, cancellationToken: ct);
+    }
+
     private async Task HandleApiTokenStep(ITelegramBotClient bot, long chatId, UserSession session, string input, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(input))
@@ -68,7 +126,8 @@ public sealed class ConversationHandler
         session.ApiToken = input;
         session.CurrentStep = ConversationStep.AccountId;
         await bot.SendMessage(chatId,
-            "<b>API Token saved!</b>\n\nPlease enter your <b>Cloudflare Account ID</b>:",
+            "<b>API Token saved!</b>\n\nNow send me your <b>Account ID</b>.\n" +
+            "Find it at <code>dash.cloudflare.com</code> in the right sidebar under Account Details:",
             parseMode: ParseMode.Html, cancellationToken: ct);
     }
 
