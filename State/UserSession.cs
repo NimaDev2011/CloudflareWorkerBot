@@ -9,8 +9,6 @@ public sealed class UserSession
     public string? WorkerName { get; set; }
     public string? AdminSecret { get; set; }
     public string? KvName { get; set; }
-    public bool UseGlobalApiKey { get; set; }
-    public string? Email { get; set; }
     public DateTime LastActivity { get; set; } = DateTime.UtcNow;
 
     public void Reset()
@@ -21,8 +19,6 @@ public sealed class UserSession
         WorkerName = null;
         AdminSecret = null;
         KvName = null;
-        UseGlobalApiKey = false;
-        Email = null;
         LastActivity = DateTime.UtcNow;
     }
 }

@@ -34,17 +34,8 @@ public sealed class ConversationHandler
         {
             switch (session.CurrentStep)
             {
-                case ConversationStep.AuthChoice:
-                    await HandleAuthChoiceStep(bot, chatId, session, text, ct);
-                    break;
-                case ConversationStep.Email:
-                    await HandleEmailStep(bot, chatId, session, text, ct);
-                    break;
                 case ConversationStep.ApiToken:
                     await HandleApiTokenStep(bot, chatId, session, text, ct);
-                    break;
-                case ConversationStep.GlobalApiKey:
-                    await HandleGlobalApiKeyStep(bot, chatId, session, text, ct);
                     break;
                 case ConversationStep.AccountId:
                     await HandleAccountIdStep(bot, chatId, session, text, ct);
@@ -67,69 +58,6 @@ public sealed class ConversationHandler
         }
     }
 
-    private async Task HandleAuthChoiceStep(ITelegramBotClient bot, long chatId, UserSession session, string input, CancellationToken ct)
-    {
-        if (input == "1")
-        {
-            session.UseGlobalApiKey = true;
-            session.CurrentStep = ConversationStep.Email;
-            await bot.SendMessage(chatId,
-                "<b>Global API Key selected!</b>\n\n" +
-                "First, send me the <b>email</b> you used to sign up for Cloudflare:",
-                parseMode: ParseMode.Html, cancellationToken: ct);
-        }
-        else         if (input == "2")
-        {
-            session.UseGlobalApiKey = false;
-            session.CurrentStep = ConversationStep.ApiToken;
-            await bot.SendMessage(chatId,
-                "<b>API Token selected!</b>\n\n" +
-                "Open this link to create a token with the right permissions pre-selected:\n\n" +
-                "<code>https://dash.cloudflare.com/profile/api-tokens?permissionGroupKeys=%5B%7B%22key%22%3A%22workers_scripts%22%2C%22type%22%3A%22edit%22%7D%2C%7B%22key%22%3A%22workers_kv_storage%22%2C%22type%22%3A%22edit%22%7D%5D&accountId=*</code>\n\n" +
-                "Just review the permissions and click <b>Create Token</b>.\n\n" +
-                "Send me the token (shown only once!):",
-                parseMode: ParseMode.Html, cancellationToken: ct);
-        }
-        else
-        {
-            await bot.SendMessage(chatId, "Please send <b>1</b> or <b>2</b>:",
-                parseMode: ParseMode.Html, cancellationToken: ct);
-        }
-    }
-
-    private async Task HandleEmailStep(ITelegramBotClient bot, long chatId, UserSession session, string input, CancellationToken ct)
-    {
-        if (string.IsNullOrWhiteSpace(input) || !input.Contains('@'))
-        {
-            await bot.SendMessage(chatId, "Please enter a valid email address.", cancellationToken: ct);
-            return;
-        }
-        session.Email = input;
-        session.CurrentStep = ConversationStep.GlobalApiKey;
-        await bot.SendMessage(chatId,
-            "<b>Email saved!</b>\n\n" +
-            "Now go to <code>dash.cloudflare.com/profile/api-tokens</code>\n" +
-            "Scroll to <b>API Keys</b> > click <b>View</b> next to Global API Key\n" +
-            "Enter your password to reveal it, then send it here:",
-            parseMode: ParseMode.Html, cancellationToken: ct);
-    }
-
-    private async Task HandleGlobalApiKeyStep(ITelegramBotClient bot, long chatId, UserSession session, string input, CancellationToken ct)
-    {
-        if (string.IsNullOrWhiteSpace(input))
-        {
-            await bot.SendMessage(chatId, "Please enter a valid Global API Key.", cancellationToken: ct);
-            return;
-        }
-        session.ApiToken = input;
-        session.CurrentStep = ConversationStep.AccountId;
-        await bot.SendMessage(chatId,
-            "<b>Global API Key saved!</b>\n\n" +
-            "Now send me your <b>Account ID</b>.\n" +
-            "Find it at <code>dash.cloudflare.com</code> in the right sidebar under Account Details:",
-            parseMode: ParseMode.Html, cancellationToken: ct);
-    }
-
     private async Task HandleApiTokenStep(ITelegramBotClient bot, long chatId, UserSession session, string input, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(input))
@@ -147,9 +75,9 @@ public sealed class ConversationHandler
 
             if (accounts.Count == 0)
             {
-            await bot.SendMessage(chatId,
-                "No accounts found for this token. Make sure you used the link provided and the token has <b>Workers Scripts Edit</b> and <b>Workers KV Storage Edit</b> permissions.\n\nSend /start to try again.",
-                parseMode: ParseMode.Html, cancellationToken: ct);
+                await bot.SendMessage(chatId,
+                    "No accounts found for this token. Make sure the token has <b>Workers Scripts Edit</b> and <b>Workers KV Storage Edit</b> permissions.\n\nSend /start to try again.",
+                    parseMode: ParseMode.Html, cancellationToken: ct);
                 session.CurrentStep = ConversationStep.Error;
                 return;
             }
@@ -191,45 +119,32 @@ public sealed class ConversationHandler
     {
         if (string.IsNullOrWhiteSpace(input))
         {
-            await bot.SendMessage(chatId, "Please enter a valid Account ID.", cancellationToken: ct);
+            await bot.SendMessage(chatId, "Please enter a valid choice.", cancellationToken: ct);
             return;
         }
 
-        // If coming from multi-account selection (API Token path), resolve by number
-        if (session.CurrentStep == ConversationStep.AccountId && session.ApiToken is not null && session.AccountId is null)
+        if (int.TryParse(input, out var choice) && choice >= 1)
         {
-            if (int.TryParse(input, out var choice) && choice >= 1)
+            try
             {
-                try
+                var accounts = await _cloudflareApi.GetAccountsAsync(session.ApiToken!, ct);
+                if (choice <= accounts.Count)
                 {
-                    var accounts = await _cloudflareApi.GetAccountsAsync(session.ApiToken, ct);
-                    if (choice <= accounts.Count)
-                    {
-                        session.AccountId = accounts[choice - 1].Id;
-                        session.CurrentStep = ConversationStep.WorkerName;
-                        await bot.SendMessage(chatId,
-                            $"<b>Account selected:</b> {EscapeHtml(accounts[choice - 1].Name)}\n\n" +
-                            "Please enter a <b>Worker name</b> (lowercase letters, numbers, hyphens, 3-63 chars):",
-                            parseMode: ParseMode.Html, cancellationToken: ct);
-                        return;
-                    }
-                }
-                catch (Exception ex)
-                {
-                    _logger.LogError(ex, "Failed to fetch accounts for user {UserId}", session.UserId);
+                    session.AccountId = accounts[choice - 1].Id;
+                    session.CurrentStep = ConversationStep.WorkerName;
+                    await bot.SendMessage(chatId,
+                        $"<b>Account selected:</b> {EscapeHtml(accounts[choice - 1].Name)}\n\n" +
+                        "Please enter a <b>Worker name</b> (lowercase letters, numbers, hyphens, 3-63 chars):",
+                        parseMode: ParseMode.Html, cancellationToken: ct);
+                    return;
                 }
             }
-
-            // Fallback: treat as raw Account ID
-            session.AccountId = input;
-            session.CurrentStep = ConversationStep.WorkerName;
-            await bot.SendMessage(chatId,
-                "<b>Account ID saved!</b>\n\nPlease enter a <b>Worker name</b> (lowercase letters, numbers, hyphens, 3-63 chars):",
-                parseMode: ParseMode.Html, cancellationToken: ct);
-            return;
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Failed to fetch accounts for user {UserId}", session.UserId);
+            }
         }
 
-        // Global API Key path — manual Account ID input
         session.AccountId = input;
         session.CurrentStep = ConversationStep.WorkerName;
         await bot.SendMessage(chatId,
@@ -284,11 +199,10 @@ public sealed class ConversationHandler
 
             await _cloudflareApi.DeployWorkerAsync(
                 session.ApiToken!, session.AccountId!, session.WorkerName!,
-                scriptContent, metadataJson, session.UseGlobalApiKey, session.Email, ct);
+                scriptContent, metadataJson, ct);
 
             await _cloudflareApi.EnableWorkersDevAsync(
-                session.ApiToken!, session.AccountId!, session.WorkerName!,
-                session.UseGlobalApiKey, session.Email, ct);
+                session.ApiToken!, session.AccountId!, session.WorkerName!, ct);
 
             completed.Add("Worker script deployed");
 
@@ -297,8 +211,7 @@ public sealed class ConversationHandler
                 parseMode: ParseMode.Html, cancellationToken: ct);
 
             var kvId = await _cloudflareApi.CreateKvNamespaceAsync(
-                session.ApiToken!, session.AccountId!, kvName,
-                session.UseGlobalApiKey, session.Email, ct);
+                session.ApiToken!, session.AccountId!, kvName, ct);
 
             completed.Add($"KV namespace '{kvName}' created");
 
@@ -309,7 +222,7 @@ public sealed class ConversationHandler
             var boundMetadata = WorkerScript.GetMetadataJson(kvId);
             await _cloudflareApi.DeployWorkerAsync(
                 session.ApiToken!, session.AccountId!, session.WorkerName!,
-                scriptContent, boundMetadata, session.UseGlobalApiKey, session.Email, ct);
+                scriptContent, boundMetadata, ct);
 
             completed.Add("KV namespace bound to Worker");
 
@@ -319,12 +232,12 @@ public sealed class ConversationHandler
 
             await _cloudflareApi.SetSecretViaWranglerAsync(
                 session.ApiToken!, session.AccountId!, session.WorkerName!,
-                "ADMIN", session.AdminSecret!, session.UseGlobalApiKey, session.Email, ct);
+                "ADMIN", session.AdminSecret!, ct);
 
             completed.Add("Admin secret configured");
 
             var subdomain = await _cloudflareApi.GetWorkersDevSubdomainAsync(
-                session.ApiToken!, session.AccountId!, session.UseGlobalApiKey, session.Email, ct);
+                session.ApiToken!, session.AccountId!, ct);
 
             var successMsg = $"""
                 <b>Deployment Complete!</b>

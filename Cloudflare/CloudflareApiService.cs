@@ -22,26 +22,13 @@ public sealed class CloudflareApiService
         _logger = logger;
     }
 
-    private static void SetAuthHeaders(HttpRequestMessage request, string apiToken, bool useGlobalApiKey, string? email)
-    {
-        if (useGlobalApiKey && !string.IsNullOrEmpty(email))
-        {
-            request.Headers.Add("X-Auth-Email", email);
-            request.Headers.Add("X-Auth-Key", apiToken);
-        }
-        else
-        {
-            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiToken);
-        }
-    }
-
     public async Task DeployWorkerAsync(
         string apiToken, string accountId, string scriptName,
-        string scriptContent, string? metadataJson, bool useGlobalApiKey, string? email, CancellationToken ct)
+        string scriptContent, string? metadataJson, CancellationToken ct)
     {
         using var request = new HttpRequestMessage(HttpMethod.Put,
             $"/client/v4/accounts/{accountId}/workers/scripts/{scriptName}");
-        SetAuthHeaders(request, apiToken, useGlobalApiKey, email);
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiToken);
 
         using var content = new MultipartFormDataContent();
         var scriptPart = new ByteArrayContent(Encoding.UTF8.GetBytes(scriptContent));
@@ -69,11 +56,11 @@ public sealed class CloudflareApiService
     }
 
     public async Task<string> CreateKvNamespaceAsync(
-        string apiToken, string accountId, string title, bool useGlobalApiKey, string? email, CancellationToken ct)
+        string apiToken, string accountId, string title, CancellationToken ct)
     {
         using var request = new HttpRequestMessage(HttpMethod.Post,
             $"/client/v4/accounts/{accountId}/storage/kv/namespaces");
-        SetAuthHeaders(request, apiToken, useGlobalApiKey, email);
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiToken);
         request.Content = new StringContent(
             JsonSerializer.Serialize(new { title }, JsonOptions), Encoding.UTF8, "application/json");
 
@@ -91,11 +78,11 @@ public sealed class CloudflareApiService
     }
 
     public async Task EnableWorkersDevAsync(
-        string apiToken, string accountId, string scriptName, bool useGlobalApiKey, string? email, CancellationToken ct)
+        string apiToken, string accountId, string scriptName, CancellationToken ct)
     {
         using var request = new HttpRequestMessage(HttpMethod.Put,
             $"/client/v4/accounts/{accountId}/workers/workers/{scriptName}");
-        SetAuthHeaders(request, apiToken, useGlobalApiKey, email);
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiToken);
         request.Content = new StringContent(
             JsonSerializer.Serialize(new
             {
@@ -116,11 +103,11 @@ public sealed class CloudflareApiService
     }
 
     public async Task<string> GetWorkersDevSubdomainAsync(
-        string apiToken, string accountId, bool useGlobalApiKey, string? email, CancellationToken ct)
+        string apiToken, string accountId, CancellationToken ct)
     {
         using var request = new HttpRequestMessage(HttpMethod.Get,
             $"/client/v4/accounts/{accountId}/workers/subdomain");
-        SetAuthHeaders(request, apiToken, useGlobalApiKey, email);
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiToken);
 
         var response = await _httpClient.SendAsync(request, ct);
         var body = await response.Content.ReadAsStringAsync(ct);
@@ -154,7 +141,7 @@ public sealed class CloudflareApiService
 
     public async Task SetSecretViaWranglerAsync(
         string apiToken, string accountId, string scriptName,
-        string secretName, string secretValue, bool useGlobalApiKey, string? email, CancellationToken ct)
+        string secretName, string secretValue, CancellationToken ct)
     {
         var psi = new ProcessStartInfo
         {
@@ -166,15 +153,7 @@ public sealed class CloudflareApiService
             CreateNoWindow = true
         };
 
-        if (useGlobalApiKey && !string.IsNullOrEmpty(email))
-        {
-            psi.Environment["CLOUDFLARE_API_KEY"] = apiToken;
-            psi.Environment["CLOUDFLARE_EMAIL"] = email;
-        }
-        else
-        {
-            psi.Environment["CLOUDFLARE_API_TOKEN"] = apiToken;
-        }
+        psi.Environment["CLOUDFLARE_API_TOKEN"] = apiToken;
         psi.Environment["CLOUDFLARE_ACCOUNT_ID"] = accountId;
 
         using var process = Process.Start(psi)!;

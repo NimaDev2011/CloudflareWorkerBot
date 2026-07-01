@@ -41,19 +41,17 @@ public sealed class BotUpdateRouter
                     case "/start":
                         _sessionManager.ResetSession(userId);
                         var session = _sessionManager.GetOrCreateSession(userId);
-                        session.CurrentStep = ConversationStep.AuthChoice;
+                        session.CurrentStep = ConversationStep.ApiToken;
                         session.LastActivity = DateTime.UtcNow;
                         await bot.SendMessage(chatId,
                             "<b>Welcome to CloudflareWorkerBot!</b>\n\n" +
                             "This bot deploys a Cloudflare Worker to your account.\n\n" +
                             "<b>You need a free Cloudflare account.</b> If you don't have one:\n" +
                             "Go to <code>https://dash.cloudflare.com/sign-up</code>\n\n" +
-                            "<b>How would you like to authenticate?</b>\n\n" +
-                            "<b>1 - Global API Key</b>\n" +
-                            "Just one value to copy.\n\n" +
-                            "<b>2 - API Token</b> (recommended)\n" +
-                            "One-click setup — link pre-selects all permissions.\n\n" +
-                            "Send <b>1</b> or <b>2</b>:",
+                            "Open this link to create an API token with the right permissions pre-selected:\n\n" +
+                            "<code>https://dash.cloudflare.com/profile/api-tokens?permissionGroupKeys=%5B%7B%22key%22%3A%22workers_scripts%22%2C%22type%22%3A%22edit%22%7D%2C%7B%22key%22%3A%22workers_kv_storage%22%2C%22type%22%3A%22edit%22%7D%5D&accountId=*</code>\n\n" +
+                            "Just review the permissions and click <b>Create Token</b>.\n\n" +
+                            "Send me the token (shown only once!):",
                             parseMode: ParseMode.Html, cancellationToken: ct);
                         return;
 
@@ -121,22 +119,13 @@ public sealed class BotUpdateRouter
             1. A free Cloudflare account:
                <code>https://dash.cloudflare.com/sign-up</code>
 
-            2. Authentication (choose one):
-
-            <b>Option A: Global API Key</b>
-            1. Go to <code>dash.cloudflare.com/profile/api-tokens</code>
-            2. Scroll to <b>API Keys</b> section
-            3. Click <b>View</b> next to Global API Key
-            4. Enter your password to reveal it
-            5. Copy the key
-
-            <b>Option B: API Token (recommended)</b>
-            1. Open this link (permissions pre-selected):
+            2. An API Token:
+               Open this link (permissions pre-selected):
                <code>https://dash.cloudflare.com/profile/api-tokens?permissionGroupKeys=%5B%7B%22key%22%3A%22workers_scripts%22%2C%22type%22%3A%22edit%22%7D%2C%7B%22key%22%3A%22workers_kv_storage%22%2C%22type%22%3A%22edit%22%7D%5D&accountId=*</code>
-            2. Review the permissions and click <b>Create Token</b>
-            3. Copy the token immediately (shown only once!)
+               Review the permissions and click <b>Create Token</b>.
+               Copy the token immediately (shown only once!).
 
-            Your Account ID is fetched automatically with Option B.
+            Your Account ID is fetched automatically.
 
             Send /start to begin deployment.
             """;
