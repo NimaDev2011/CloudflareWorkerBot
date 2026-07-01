@@ -159,7 +159,7 @@ public sealed class ConversationHandler
     private static string GenerateWorkerName()
     {
         var random = Random.Shared.Next(0, 0xFFFFFF);
-        return $"worker-{random:X6}";
+        return $"worker-{random:x6}";
     }
 
     private async Task HandleAdminSecretStep(ITelegramBotClient bot, long chatId, UserSession session, string input, CancellationToken ct)
