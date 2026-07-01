@@ -40,9 +40,6 @@ public sealed class ConversationHandler
                 case ConversationStep.AccountId:
                     await HandleAccountIdStep(bot, chatId, session, text, ct);
                     break;
-                case ConversationStep.WorkerName:
-                    await HandleWorkerNameStep(bot, chatId, session, text, ct);
-                    break;
                 case ConversationStep.AdminSecret:
                     await HandleAdminSecretStep(bot, chatId, session, text, ct);
                     break;
@@ -85,11 +82,13 @@ public sealed class ConversationHandler
             if (accounts.Count == 1)
             {
                 session.AccountId = accounts[0].Id;
-                session.CurrentStep = ConversationStep.WorkerName;
+                session.WorkerName = GenerateWorkerName();
+                session.CurrentStep = ConversationStep.AdminSecret;
                 await bot.SendMessage(chatId,
                     $"<b>Account found:</b> {EscapeHtml(accounts[0].Name)}\n" +
-                    $"<b>Account ID:</b> <code>{accounts[0].Id}</code>\n\n" +
-                    "Please enter a <b>Worker name</b> (lowercase letters, numbers, hyphens, 3-63 chars):",
+                    $"<b>Account ID:</b> <code>{accounts[0].Id}</code>\n" +
+                    $"<b>Worker name:</b> <code>{session.WorkerName}</code>\n\n" +
+                    "Please enter an <b>Admin secret value</b> (stored as the ADMIN variable):",
                     parseMode: ParseMode.Html, cancellationToken: ct);
             }
             else
@@ -131,10 +130,12 @@ public sealed class ConversationHandler
                 if (choice <= accounts.Count)
                 {
                     session.AccountId = accounts[choice - 1].Id;
-                    session.CurrentStep = ConversationStep.WorkerName;
+                    session.WorkerName = GenerateWorkerName();
+                    session.CurrentStep = ConversationStep.AdminSecret;
                     await bot.SendMessage(chatId,
-                        $"<b>Account selected:</b> {EscapeHtml(accounts[choice - 1].Name)}\n\n" +
-                        "Please enter a <b>Worker name</b> (lowercase letters, numbers, hyphens, 3-63 chars):",
+                        $"<b>Account selected:</b> {EscapeHtml(accounts[choice - 1].Name)}\n" +
+                        $"<b>Worker name:</b> <code>{session.WorkerName}</code>\n\n" +
+                        "Please enter an <b>Admin secret value</b> (stored as the ADMIN variable):",
                         parseMode: ParseMode.Html, cancellationToken: ct);
                     return;
                 }
@@ -146,26 +147,19 @@ public sealed class ConversationHandler
         }
 
         session.AccountId = input;
-        session.CurrentStep = ConversationStep.WorkerName;
+        session.WorkerName = GenerateWorkerName();
+        session.CurrentStep = ConversationStep.AdminSecret;
         await bot.SendMessage(chatId,
-            "<b>Account ID saved!</b>\n\nPlease enter a <b>Worker name</b> (lowercase letters, numbers, hyphens, 3-63 chars):",
+            $"<b>Account ID saved!</b>\n" +
+            $"<b>Worker name:</b> <code>{session.WorkerName}</code>\n\n" +
+            "Please enter an <b>Admin secret value</b> (stored as the ADMIN variable):",
             parseMode: ParseMode.Html, cancellationToken: ct);
     }
 
-    private async Task HandleWorkerNameStep(ITelegramBotClient bot, long chatId, UserSession session, string input, CancellationToken ct)
+    private static string GenerateWorkerName()
     {
-        if (!IsValidWorkerName(input))
-        {
-            await bot.SendMessage(chatId,
-                "Invalid worker name. Use only lowercase letters, numbers, and hyphens (3-63 characters).",
-                cancellationToken: ct);
-            return;
-        }
-        session.WorkerName = input;
-        session.CurrentStep = ConversationStep.AdminSecret;
-        await bot.SendMessage(chatId,
-            "<b>Worker name saved!</b>\n\nPlease enter an <b>Admin secret value</b> (stored as the ADMIN variable):",
-            parseMode: ParseMode.Html, cancellationToken: ct);
+        var random = Random.Shared.Next(0, 0xFFFFFF);
+        return $"worker-{random:X6}";
     }
 
     private async Task HandleAdminSecretStep(ITelegramBotClient bot, long chatId, UserSession session, string input, CancellationToken ct)
@@ -277,13 +271,6 @@ public sealed class ConversationHandler
             await bot.SendMessage(chatId, errorMsg,
                 parseMode: ParseMode.Html, cancellationToken: ct);
         }
-    }
-
-    private static bool IsValidWorkerName(string name)
-    {
-        if (string.IsNullOrEmpty(name) || name.Length < 3 || name.Length > 63)
-            return false;
-        return name.All(c => char.IsLower(c) || char.IsDigit(c) || c == '-');
     }
 
     private static string EscapeHtml(string text) =>
