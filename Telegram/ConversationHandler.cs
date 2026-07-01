@@ -34,6 +34,9 @@ public sealed class ConversationHandler
         {
             switch (session.CurrentStep)
             {
+                case ConversationStep.DeploymentChoice:
+                    await HandleDeploymentChoiceStep(bot, chatId, session, text, ct);
+                    break;
                 case ConversationStep.ApiToken:
                     await HandleApiTokenStep(bot, chatId, session, text, ct);
                     break;
@@ -51,6 +54,39 @@ public sealed class ConversationHandler
             session.CurrentStep = ConversationStep.Error;
             await bot.SendMessage(chatId,
                 $"<b>An error occurred:</b>\n<code>{EscapeHtml(ex.Message)}</code>\n\nSend /start to try again.",
+                parseMode: ParseMode.Html, cancellationToken: ct);
+        }
+    }
+
+    private async Task HandleDeploymentChoiceStep(ITelegramBotClient bot, long chatId, UserSession session, string input, CancellationToken ct)
+    {
+        if (input == "1")
+        {
+            session.DeploymentType = DeploymentType.EdgeTunnel;
+            session.CurrentStep = ConversationStep.ApiToken;
+            await bot.SendMessage(chatId,
+                "<b>Edge Tunnel selected!</b>\n\n" +
+                "Open this link to create an API token with the right permissions pre-selected:\n\n" +
+                "<a href=\"https://dash.cloudflare.com/profile/api-tokens?permissionGroupKeys=%5B%7B%22key%22%3A%22workers_scripts%22%2C%22type%22%3A%22edit%22%7D%2C%7B%22key%22%3A%22workers_kv_storage%22%2C%22type%22%3A%22edit%22%7D%5D&accountId=*&name=CloudflareWorkerBot-Token\">https://dash.cloudflare.com/profile/api-tokens?...&amp;name=CloudflareWorkerBot-Token</a>\n\n" +
+                "Just review the permissions and click <b>Create Token</b>.\n\n" +
+                "Send me the token (shown only once!):",
+                parseMode: ParseMode.Html, cancellationToken: ct);
+        }
+        else if (input == "2")
+        {
+            session.DeploymentType = DeploymentType.Bpb;
+            session.CurrentStep = ConversationStep.ApiToken;
+            await bot.SendMessage(chatId,
+                "<b>BPB Panel selected!</b>\n\n" +
+                "Open this link to create an API token with the right permissions pre-selected:\n\n" +
+                "<a href=\"https://dash.cloudflare.com/profile/api-tokens?permissionGroupKeys=%5B%7B%22key%22%3A%22workers_scripts%22%2C%22type%22%3A%22edit%22%7D%2C%7B%22key%22%3A%22workers_kv_storage%22%2C%22type%22%3A%22edit%22%7D%5D&accountId=*&name=CloudflareWorkerBot-Token\">https://dash.cloudflare.com/profile/api-tokens?...&amp;name=CloudflareWorkerBot-Token</a>\n\n" +
+                "Just review the permissions and click <b>Create Token</b>.\n\n" +
+                "Send me the token (shown only once!):",
+                parseMode: ParseMode.Html, cancellationToken: ct);
+        }
+        else
+        {
+            await bot.SendMessage(chatId, "Please send <b>1</b> or <b>2</b>:",
                 parseMode: ParseMode.Html, cancellationToken: ct);
         }
     }
@@ -88,7 +124,7 @@ public sealed class ConversationHandler
                     $"<b>Account found:</b> {EscapeHtml(accounts[0].Name)}\n" +
                     $"<b>Account ID:</b> <code>{accounts[0].Id}</code>\n" +
                     $"<b>Worker name:</b> <code>{session.WorkerName}</code>\n\n" +
-                    "Please enter an <b>Admin secret value</b> (stored as the ADMIN variable):",
+                    AskForSecretPrompt(session.DeploymentType),
                     parseMode: ParseMode.Html, cancellationToken: ct);
             }
             else
@@ -135,7 +171,7 @@ public sealed class ConversationHandler
                     await bot.SendMessage(chatId,
                         $"<b>Account selected:</b> {EscapeHtml(accounts[choice - 1].Name)}\n" +
                         $"<b>Worker name:</b> <code>{session.WorkerName}</code>\n\n" +
-                        "Please enter an <b>Admin secret value</b> (stored as the ADMIN variable):",
+                        AskForSecretPrompt(session.DeploymentType),
                         parseMode: ParseMode.Html, cancellationToken: ct);
                     return;
                 }
@@ -152,32 +188,46 @@ public sealed class ConversationHandler
         await bot.SendMessage(chatId,
             $"<b>Account ID saved!</b>\n" +
             $"<b>Worker name:</b> <code>{session.WorkerName}</code>\n\n" +
-            "Please enter an <b>Admin secret value</b> (stored as the ADMIN variable):",
+            AskForSecretPrompt(session.DeploymentType),
             parseMode: ParseMode.Html, cancellationToken: ct);
     }
 
-    private static string GenerateWorkerName()
+    private static string AskForSecretPrompt(DeploymentType type) => type switch
     {
-        var random = Random.Shared.Next(0, 0xFFFFFF);
-        return $"worker-{random:x6}";
-    }
+        DeploymentType.Bpb =>
+            "Please enter a <b>TR_PASS value</b> (a secret password for Trojan):\n\n" +
+            "<i>Tip: You can use any random string, e.g. generate one at <a href=\"https://passwordsgenerator.net/\">passwordsgenerator.net</a></i>",
+        _ =>
+            "Please enter an <b>Admin secret value</b> (stored as the ADMIN variable):"
+    };
 
     private async Task HandleAdminSecretStep(ITelegramBotClient bot, long chatId, UserSession session, string input, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(input))
         {
-            await bot.SendMessage(chatId, "Please enter a valid Admin secret value.", cancellationToken: ct);
+            await bot.SendMessage(chatId, "Please enter a valid value.", cancellationToken: ct);
             return;
         }
         session.AdminSecret = input;
         session.CurrentStep = ConversationStep.Deploying;
-        await bot.SendMessage(chatId,
-            "<b>All data collected!</b>\n\nStarting deployment pipeline...",
-            parseMode: ParseMode.Html, cancellationToken: ct);
-        await RunDeploymentAsync(bot, chatId, session, ct);
+
+        if (session.DeploymentType == DeploymentType.Bpb)
+        {
+            await bot.SendMessage(chatId,
+                "<b>All data collected!</b>\n\nStarting BPB deployment pipeline...",
+                parseMode: ParseMode.Html, cancellationToken: ct);
+            await RunBpbDeploymentAsync(bot, chatId, session, ct);
+        }
+        else
+        {
+            await bot.SendMessage(chatId,
+                "<b>All data collected!</b>\n\nStarting Edge Tunnel deployment pipeline...",
+                parseMode: ParseMode.Html, cancellationToken: ct);
+            await RunEdgeTunnelDeploymentAsync(bot, chatId, session, ct);
+        }
     }
 
-    private async Task RunDeploymentAsync(ITelegramBotClient bot, long chatId, UserSession session, CancellationToken ct)
+    private async Task RunEdgeTunnelDeploymentAsync(ITelegramBotClient bot, long chatId, UserSession session, CancellationToken ct)
     {
         var completed = new List<string>();
         var kvName = $"kv-{Guid.NewGuid().ToString("N")[..8]}";
@@ -188,8 +238,8 @@ public sealed class ConversationHandler
                 "<b>Step 1/4:</b> Deploying Worker script...",
                 parseMode: ParseMode.Html, cancellationToken: ct);
 
-            var scriptContent = WorkerScript.GetScript();
-            var metadataJson = WorkerScript.GetMetadataJson();
+            var scriptContent = WorkerScript.GetScript(DeploymentType.EdgeTunnel);
+            var metadataJson = WorkerScript.GetMetadataJson(DeploymentType.EdgeTunnel);
 
             await _cloudflareApi.DeployWorkerAsync(
                 session.ApiToken!, session.AccountId!, session.WorkerName!,
@@ -213,7 +263,7 @@ public sealed class ConversationHandler
                 "<b>Step 3/4:</b> Binding KV namespace to Worker...",
                 parseMode: ParseMode.Html, cancellationToken: ct);
 
-            var boundMetadata = WorkerScript.GetMetadataJson(kvId);
+            var boundMetadata = WorkerScript.GetMetadataJson(DeploymentType.EdgeTunnel, kvId);
             await _cloudflareApi.DeployWorkerAsync(
                 session.ApiToken!, session.AccountId!, session.WorkerName!,
                 scriptContent, boundMetadata, ct);
@@ -234,14 +284,14 @@ public sealed class ConversationHandler
                 session.ApiToken!, session.AccountId!, ct);
 
             var successMsg = $"""
-                <b>Deployment Complete!</b>
+                <b>Deployment Complete! (Edge Tunnel)</b>
 
                 {string.Join("\n", completed.Select(s => $"  \u2713 {s}"))}
 
                 <b>Worker name:</b> <code>{session.WorkerName}</code>
 
                 <b>Your Worker URL:</b>
-                <code>https://{session.WorkerName}.{subdomain}.workers.dev/admin?key={session.AdminSecret}</code>
+                <a href="https://{session.WorkerName}.{subdomain}.workers.dev/admin?key={session.AdminSecret}">https://{session.WorkerName}.{subdomain}.workers.dev/admin?key={session.AdminSecret}</a>
 
                 Send /start to deploy another Worker.
                 """;
@@ -253,7 +303,7 @@ public sealed class ConversationHandler
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Deployment failed for user {UserId}", session.UserId);
+            _logger.LogError(ex, "Edge Tunnel deployment failed for user {UserId}", session.UserId);
             session.CurrentStep = ConversationStep.Error;
 
             var errorMsg = $"""
@@ -271,6 +321,131 @@ public sealed class ConversationHandler
             await bot.SendMessage(chatId, errorMsg,
                 parseMode: ParseMode.Html, cancellationToken: ct);
         }
+    }
+
+    private async Task RunBpbDeploymentAsync(ITelegramBotClient bot, long chatId, UserSession session, CancellationToken ct)
+    {
+        var completed = new List<string>();
+        var kvName = $"kv-{Guid.NewGuid().ToString("N")[..8]}";
+        var uuid = WorkerScript.GenerateUuid();
+        var subPath = WorkerScript.GenerateSubPath();
+
+        try
+        {
+            await bot.SendMessage(chatId,
+                "<b>Step 1/5:</b> Deploying Worker script...",
+                parseMode: ParseMode.Html, cancellationToken: ct);
+
+            var scriptContent = WorkerScript.GetScript(DeploymentType.Bpb);
+            var metadataJson = WorkerScript.GetMetadataJson(DeploymentType.Bpb);
+
+            await _cloudflareApi.DeployWorkerAsync(
+                session.ApiToken!, session.AccountId!, session.WorkerName!,
+                scriptContent, metadataJson, ct);
+
+            await _cloudflareApi.EnableWorkersDevAsync(
+                session.ApiToken!, session.AccountId!, session.WorkerName!, ct);
+
+            completed.Add("Worker script deployed");
+
+            await bot.SendMessage(chatId,
+                "<b>Step 2/5:</b> Creating KV namespace...",
+                parseMode: ParseMode.Html, cancellationToken: ct);
+
+            var kvId = await _cloudflareApi.CreateKvNamespaceAsync(
+                session.ApiToken!, session.AccountId!, kvName, ct);
+
+            completed.Add($"KV namespace '{kvName}' created");
+
+            await bot.SendMessage(chatId,
+                "<b>Step 3/5:</b> Binding KV namespace to Worker...",
+                parseMode: ParseMode.Html, cancellationToken: ct);
+
+            var boundMetadata = WorkerScript.GetMetadataJson(DeploymentType.Bpb, kvId);
+            await _cloudflareApi.DeployWorkerAsync(
+                session.ApiToken!, session.AccountId!, session.WorkerName!,
+                scriptContent, boundMetadata, ct);
+
+            completed.Add("KV namespace bound to Worker (kv)");
+
+            await bot.SendMessage(chatId,
+                "<b>Step 4/5:</b> Setting secrets (UUID, TR_PASS, SUB_PATH)...",
+                parseMode: ParseMode.Html, cancellationToken: ct);
+
+            await _cloudflareApi.SetSecretViaWranglerAsync(
+                session.ApiToken!, session.AccountId!, session.WorkerName!,
+                "UUID", uuid, ct);
+
+            await _cloudflareApi.SetSecretViaWranglerAsync(
+                session.ApiToken!, session.AccountId!, session.WorkerName!,
+                "TR_PASS", session.AdminSecret!, ct);
+
+            await _cloudflareApi.SetSecretViaWranglerAsync(
+                session.ApiToken!, session.AccountId!, session.WorkerName!,
+                "SUB_PATH", subPath, ct);
+
+            completed.Add("Secrets configured (UUID, TR_PASS, SUB_PATH)");
+
+            await bot.SendMessage(chatId,
+                "<b>Step 5/5:</b> Finalizing...",
+                parseMode: ParseMode.Html, cancellationToken: ct);
+
+            var subdomain = await _cloudflareApi.GetWorkersDevSubdomainAsync(
+                session.ApiToken!, session.AccountId!, ct);
+
+            var panelUrl = $"https://{session.WorkerName}.{subdomain}.workers.dev/panel/{subPath}";
+            var subUrl = $"https://{session.WorkerName}.{subdomain}.workers.dev/sub/normal/{subPath}";
+
+            var successMsg = $"""
+                <b>Deployment Complete! (BPB Panel)</b>
+
+                {string.Join("\n", completed.Select(s => $"  \u2713 {s}"))}
+
+                <b>Worker name:</b> <code>{session.WorkerName}</code>
+                <b>UUID:</b> <code>{uuid}</code>
+                <b>TR_PASS:</b> <code>{session.AdminSecret}</code>
+                <b>SUB_PATH:</b> <code>{subPath}</code>
+
+                <b>Panel URL:</b>
+                <a href="{panelUrl}">{panelUrl}</a>
+
+                <b>Subscription URL:</b>
+                <a href="{subUrl}">{subUrl}</a>
+
+                Send /start to deploy another Worker.
+                """;
+
+            await bot.SendMessage(chatId, successMsg,
+                parseMode: ParseMode.Html, cancellationToken: ct);
+
+            session.CurrentStep = ConversationStep.Done;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "BPB deployment failed for user {UserId}", session.UserId);
+            session.CurrentStep = ConversationStep.Error;
+
+            var errorMsg = $"""
+                <b>Deployment Failed</b>
+
+                Completed steps:
+                {string.Join("\n", completed.Select(s => $"  \u2713 {s}"))}
+
+                <b>Error:</b>
+                <code>{EscapeHtml(ex.Message)}</code>
+
+                Send /start to try again.
+                """;
+
+            await bot.SendMessage(chatId, errorMsg,
+                parseMode: ParseMode.Html, cancellationToken: ct);
+        }
+    }
+
+    private static string GenerateWorkerName()
+    {
+        var random = Random.Shared.Next(0, 0xFFFFFF);
+        return $"worker-{random:x6}";
     }
 
     private static string EscapeHtml(string text) =>

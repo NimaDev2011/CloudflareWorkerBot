@@ -4,6 +4,7 @@ public sealed class UserSession
 {
     public long UserId { get; init; }
     public ConversationStep CurrentStep { get; set; } = ConversationStep.Start;
+    public DeploymentType DeploymentType { get; set; }
     public string? ApiToken { get; set; }
     public string? AccountId { get; set; }
     public string? WorkerName { get; set; }
@@ -14,6 +15,7 @@ public sealed class UserSession
     public void Reset()
     {
         CurrentStep = ConversationStep.Start;
+        DeploymentType = DeploymentType.EdgeTunnel;
         ApiToken = null;
         AccountId = null;
         WorkerName = null;
