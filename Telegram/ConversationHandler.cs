@@ -456,7 +456,7 @@ public sealed class ConversationHandler
                     <b>URLs:</b> Check your Cloudflare dashboard at
                     <a href="https://dash.cloudflare.com">https://dash.cloudflare.com</a>
                     to find your workers.dev subdomain, then visit:
-                    <code>https://{session.WorkerName}.&lt;your-subdomain&gt;.workers.dev/panel/{subPath}</code>
+                    <code>https://{session.WorkerName}.&lt;your-subdomain&gt;.workers.dev/panel</code>
 
                     Send /start to deploy another Worker.
                     """
@@ -471,10 +471,10 @@ public sealed class ConversationHandler
                     <b>SUB_PATH:</b> <code>{subPath}</code>
 
                     <b>Panel URL:</b>
-                    <a href="https://{session.WorkerName}.{subdomain}.workers.dev/panel/{subPath}">https://{session.WorkerName}.{subdomain}.workers.dev/panel/{subPath}</a>
+                    <a href="https://{session.WorkerName}.{subdomain}.workers.dev/panel">https://{session.WorkerName}.{subdomain}.workers.dev/panel</a>
 
                     <b>Subscription URL:</b>
-                    <a href="https://{session.WorkerName}.{subdomain}.workers.dev/sub/normal/{subPath}">https://{session.WorkerName}.{subdomain}.workers.dev/sub/normal/{subPath}</a>
+                    <a href="https://{session.WorkerName}.{subdomain}.workers.dev/sub/normal/{subPath}?app=xray#%F0%9F%92%A6%20BPB%20Normal">https://{session.WorkerName}.{subdomain}.workers.dev/sub/normal/{subPath}?app=xray#BPB Normal</a>
 
                     Send /start to deploy another Worker.
                     """;
