@@ -135,6 +135,23 @@ public sealed class CloudflareApiService
         return "";
     }
 
+    public async Task<List<AccountResult>> GetAccountsAsync(string apiToken, CancellationToken ct)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/client/v4/accounts");
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiToken);
+
+        var response = await _httpClient.SendAsync(request, ct);
+        var body = await response.Content.ReadAsStringAsync(ct);
+
+        var apiResponse = JsonSerializer.Deserialize<CloudflareApiResponse<List<AccountResult>>>(body, JsonOptions);
+        if (apiResponse is null || !apiResponse.Success || apiResponse.Result is null)
+        {
+            var errors = string.Join(", ", apiResponse?.Errors.Select(e => e.Message) ?? ["Unknown error"]);
+            throw new InvalidOperationException($"Failed to fetch accounts: {errors}");
+        }
+        return apiResponse.Result;
+    }
+
     public async Task SetSecretViaWranglerAsync(
         string apiToken, string accountId, string scriptName,
         string secretName, string secretValue, bool useGlobalApiKey, string? email, CancellationToken ct)

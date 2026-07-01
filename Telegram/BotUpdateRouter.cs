@@ -49,12 +49,10 @@ public sealed class BotUpdateRouter
                             "<b>You need a free Cloudflare account.</b> If you don't have one:\n" +
                             "Go to <code>https://dash.cloudflare.com/sign-up</code>\n\n" +
                             "<b>How would you like to authenticate?</b>\n\n" +
-                            "<b>1 - Global API Key</b> (easier)\n" +
-                            "Just one value to copy. Go to:\n" +
-                            "<code>dash.cloudflare.com/profile/api-tokens</code>\n" +
-                            "Scroll down to <b>API Keys</b> > click <b>View</b> next to Global API Key\n\n" +
-                            "<b>2 - API Token</b> (more secure)\n" +
-                            "Requires creating a token with specific permissions.\n\n" +
+                            "<b>1 - Global API Key</b>\n" +
+                            "Just one value to copy.\n\n" +
+                            "<b>2 - API Token</b> (recommended)\n" +
+                            "One-click setup with pre-selected permissions.\n\n" +
                             "Send <b>1</b> or <b>2</b>:",
                             parseMode: ParseMode.Html, cancellationToken: ct);
                         return;
@@ -125,28 +123,22 @@ public sealed class BotUpdateRouter
 
             2. Authentication (choose one):
 
-            <b>Option A: Global API Key (easier)</b>
+            <b>Option A: Global API Key</b>
             1. Go to <code>dash.cloudflare.com/profile/api-tokens</code>
             2. Scroll to <b>API Keys</b> section
             3. Click <b>View</b> next to Global API Key
             4. Enter your password to reveal it
             5. Copy the key
 
-            <b>Option B: API Token (more secure)</b>
+            <b>Option B: API Token (recommended)</b>
             1. Go to <code>dash.cloudflare.com/profile/api-tokens</code>
             2. Click <b>Create Token</b>
-            3. Click <b>Get started</b> next to Custom token
-            4. Under Token name, enter anything (e.g. "worker-bot")
-            5. Under Permissions, add:
-               - Account > Workers Scripts > <b>Edit</b>
-               - Account > Workers KV Storage > <b>Edit</b>
-            6. Under Account resources, select <b>All accounts</b>
-            7. Click <b>Continue to summary</b> then <b>Create Token</b>
-            8. Copy the token immediately (shown only once!)
+            3. Select the <b>Edit Cloudflare Workers</b> template
+            4. Set Account resources to <b>All accounts</b>
+            5. Click <b>Continue to summary</b> then <b>Create Token</b>
+            6. Copy the token immediately (shown only once!)
 
-            3. Your Account ID:
-               Go to <code>dash.cloudflare.com</code>
-               Your Account ID is in the right sidebar under <b>Account Details</b>
+            Your Account ID is fetched automatically with Option B.
 
             Send /start to begin deployment.
             """;

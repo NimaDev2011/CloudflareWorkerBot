@@ -37,3 +37,12 @@ public sealed class SecretResult
     [JsonPropertyName("name")]
     public string Name { get; set; } = "";
 }
+
+public sealed class AccountResult
+{
+    [JsonPropertyName("id")]
+    public string Id { get; set; } = "";
+
+    [JsonPropertyName("name")]
+    public string Name { get; set; } = "";
+}

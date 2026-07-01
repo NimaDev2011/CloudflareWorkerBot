@@ -85,10 +85,9 @@ public sealed class ConversationHandler
             await bot.SendMessage(chatId,
                 "<b>API Token selected!</b>\n\n" +
                 "Go to <code>dash.cloudflare.com/profile/api-tokens</code>\n" +
-                "Click <b>Create Token</b> > <b>Get started</b> next to Custom token\n\n" +
-                "Set permissions:\n" +
-                "- Account > Workers Scripts > <b>Edit</b>\n" +
-                "- Account > Workers KV Storage > <b>Edit</b>\n\n" +
+                "Click <b>Create Token</b>\n\n" +
+                "Find and click the <b>Edit Cloudflare Workers</b> template.\n" +
+                "This pre-selects all required permissions automatically.\n\n" +
                 "Set Account resources to <b>All accounts</b>\n" +
                 "Click <b>Continue to summary</b> > <b>Create Token</b>\n\n" +
                 "Send me the token (shown only once!):",
@@ -142,11 +141,53 @@ public sealed class ConversationHandler
             return;
         }
         session.ApiToken = input;
-        session.CurrentStep = ConversationStep.AccountId;
-        await bot.SendMessage(chatId,
-            "<b>API Token saved!</b>\n\nNow send me your <b>Account ID</b>.\n" +
-            "Find it at <code>dash.cloudflare.com</code> at the right of your email click the <b>3 Dots</b> menu and select the first option <b>Copy Account ID</b>:",
-            parseMode: ParseMode.Html, cancellationToken: ct);
+
+        await bot.SendMessage(chatId, "Fetching your Cloudflare accounts...", cancellationToken: ct);
+
+        try
+        {
+            var accounts = await _cloudflareApi.GetAccountsAsync(input, ct);
+
+            if (accounts.Count == 0)
+            {
+            await bot.SendMessage(chatId,
+                "No accounts found for this token. Make sure you selected the <b>Edit Cloudflare Workers</b> template when creating the token.\n\nSend /start to try again.",
+                parseMode: ParseMode.Html, cancellationToken: ct);
+                session.CurrentStep = ConversationStep.Error;
+                return;
+            }
+
+            if (accounts.Count == 1)
+            {
+                session.AccountId = accounts[0].Id;
+                session.CurrentStep = ConversationStep.WorkerName;
+                await bot.SendMessage(chatId,
+                    $"<b>Account found:</b> {EscapeHtml(accounts[0].Name)}\n" +
+                    $"<b>Account ID:</b> <code>{accounts[0].Id}</code>\n\n" +
+                    "Please enter a <b>Worker name</b> (lowercase letters, numbers, hyphens, 3-63 chars):",
+                    parseMode: ParseMode.Html, cancellationToken: ct);
+            }
+            else
+            {
+                var accountList = string.Join("\n", accounts.Select((a, i) =>
+                    $"<b>{i + 1}</b> - {EscapeHtml(a.Name)} (<code>{a.Id}</code>)"));
+
+                session.AccountId = null;
+                session.CurrentStep = ConversationStep.AccountId;
+                await bot.SendMessage(chatId,
+                    $"<b>Multiple accounts found:</b>\n\n{accountList}\n\nSend the <b>number</b> of the account to use:",
+                    parseMode: ParseMode.Html, cancellationToken: ct);
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to fetch accounts for user {UserId}", session.UserId);
+            await bot.SendMessage(chatId,
+                $"<b>Failed to fetch accounts:</b>\n<code>{EscapeHtml(ex.Message)}</code>\n\n" +
+                "Please check your token permissions and try again. Send /start to restart.",
+                parseMode: ParseMode.Html, cancellationToken: ct);
+            session.CurrentStep = ConversationStep.Error;
+        }
     }
 
     private async Task HandleAccountIdStep(ITelegramBotClient bot, long chatId, UserSession session, string input, CancellationToken ct)
@@ -156,6 +197,42 @@ public sealed class ConversationHandler
             await bot.SendMessage(chatId, "Please enter a valid Account ID.", cancellationToken: ct);
             return;
         }
+
+        // If coming from multi-account selection (API Token path), resolve by number
+        if (session.CurrentStep == ConversationStep.AccountId && session.ApiToken is not null && session.AccountId is null)
+        {
+            if (int.TryParse(input, out var choice) && choice >= 1)
+            {
+                try
+                {
+                    var accounts = await _cloudflareApi.GetAccountsAsync(session.ApiToken, ct);
+                    if (choice <= accounts.Count)
+                    {
+                        session.AccountId = accounts[choice - 1].Id;
+                        session.CurrentStep = ConversationStep.WorkerName;
+                        await bot.SendMessage(chatId,
+                            $"<b>Account selected:</b> {EscapeHtml(accounts[choice - 1].Name)}\n\n" +
+                            "Please enter a <b>Worker name</b> (lowercase letters, numbers, hyphens, 3-63 chars):",
+                            parseMode: ParseMode.Html, cancellationToken: ct);
+                        return;
+                    }
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogError(ex, "Failed to fetch accounts for user {UserId}", session.UserId);
+                }
+            }
+
+            // Fallback: treat as raw Account ID
+            session.AccountId = input;
+            session.CurrentStep = ConversationStep.WorkerName;
+            await bot.SendMessage(chatId,
+                "<b>Account ID saved!</b>\n\nPlease enter a <b>Worker name</b> (lowercase letters, numbers, hyphens, 3-63 chars):",
+                parseMode: ParseMode.Html, cancellationToken: ct);
+            return;
+        }
+
+        // Global API Key path — manual Account ID input
         session.AccountId = input;
         session.CurrentStep = ConversationStep.WorkerName;
         await bot.SendMessage(chatId,
