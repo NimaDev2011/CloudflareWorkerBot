@@ -115,6 +115,7 @@ public sealed class CloudflareApiService
 
         using var doc = JsonDocument.Parse(body);
         if (doc.RootElement.TryGetProperty("result", out var result) &&
+            result.ValueKind == JsonValueKind.Object &&
             result.TryGetProperty("subdomain", out var subdomain))
         {
             return subdomain.GetString() ?? "";
