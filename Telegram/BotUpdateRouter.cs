@@ -47,9 +47,9 @@ public sealed class BotUpdateRouter
                             "<b>Welcome to CloudflareWorkerBot!</b>\n\n" +
                             "This bot deploys a Cloudflare Worker to your account.\n\n" +
                             "<b>You need a free Cloudflare account.</b> If you don't have one:\n" +
-                            "Go to <code>https://dash.cloudflare.com/sign-up</code>\n\n" +
+                            "Go to <a href=\"https://dash.cloudflare.com/sign-up\">https://dash.cloudflare.com/sign-up</a>\n\n" +
                             "Open this link to create an API token with the right permissions pre-selected:\n\n" +
-                            "<code>https://dash.cloudflare.com/profile/api-tokens?permissionGroupKeys=%5B%7B%22key%22%3A%22workers_scripts%22%2C%22type%22%3A%22edit%22%7D%2C%7B%22key%22%3A%22workers_kv_storage%22%2C%22type%22%3A%22edit%22%7D%5D&accountId=*&name=CloudflareWorkerBot-Token</code>\n\n" +
+                            "<a href=\"https://dash.cloudflare.com/profile/api-tokens?permissionGroupKeys=%5B%7B%22key%22%3A%22workers_scripts%22%2C%22type%22%3A%22edit%22%7D%2C%7B%22key%22%3A%22workers_kv_storage%22%2C%22type%22%3A%22edit%22%7D%5D&accountId=*&name=CloudflareWorkerBot-Token\">https://dash.cloudflare.com/profile/api-tokens?permissionGroupKeys=%5B%7B%22key%22%3A%22workers_scripts%22%2C%22type%22%3A%22edit%22%7D%2C%7B%22key%22%3A%22workers_kv_storage%22%2C%22type%22%3A%22edit%22%7D%5D&accountId=*&name=CloudflareWorkerBot-Token</a>\n\n" +
                             "Just review the permissions and click <b>Create Token</b>.\n\n" +
                             "Send me the token (shown only once!):",
                             parseMode: ParseMode.Html, cancellationToken: ct);
@@ -117,11 +117,11 @@ public sealed class BotUpdateRouter
             <b>What you need:</b>
 
             1. A free Cloudflare account:
-               <code>https://dash.cloudflare.com/sign-up</code>
+               <a href="https://dash.cloudflare.com/sign-up">https://dash.cloudflare.com/sign-up</a>
 
             2. An API Token:
                Open this link (permissions pre-selected):
-               <code>https://dash.cloudflare.com/profile/api-tokens?permissionGroupKeys=%5B%7B%22key%22%3A%22workers_scripts%22%2C%22type%22%3A%22edit%22%7D%2C%7B%22key%22%3A%22workers_kv_storage%22%2C%22type%22%3A%22edit%22%7D%5D&accountId=*&name=CloudflareWorkerBot-Token</code>
+               <a href="https://dash.cloudflare.com/profile/api-tokens?permissionGroupKeys=%5B%7B%22key%22%3A%22workers_scripts%22%2C%22type%22%3A%22edit%22%7D%2C%7B%22key%22%3A%22workers_kv_storage%22%2C%22type%22%3A%22edit%22%7D%5D&accountId=*&name=CloudflareWorkerBot-Token">https://dash.cloudflare.com/profile/api-tokens?permissionGroupKeys=...&amp;name=CloudflareWorkerBot-Token</a>
                Review the permissions and click <b>Create Token</b>.
                Copy the token immediately (shown only once!).
 
