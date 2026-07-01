@@ -1,4 +1,6 @@
+using CloudflareWorkerBot.Cloudflare;
 using CloudflareWorkerBot.State;
+using CloudflareWorkerBot.Templates;
 using Telegram.Bot;
 using Telegram.Bot.Types;
 using Telegram.Bot.Types.Enums;
@@ -9,15 +11,18 @@ public sealed class BotUpdateRouter
 {
     private readonly UserSessionManager _sessionManager;
     private readonly ConversationHandler _conversationHandler;
+    private readonly CloudflareApiService _cloudflareApi;
     private readonly ILogger<BotUpdateRouter> _logger;
 
     public BotUpdateRouter(
         UserSessionManager sessionManager,
         ConversationHandler conversationHandler,
+        CloudflareApiService cloudflareApi,
         ILogger<BotUpdateRouter> logger)
     {
         _sessionManager = sessionManager;
         _conversationHandler = conversationHandler;
+        _cloudflareApi = cloudflareApi;
         _logger = logger;
     }
 
@@ -34,7 +39,8 @@ public sealed class BotUpdateRouter
 
             if (text.StartsWith("/"))
             {
-                var command = text.Split(' ')[0].ToLowerInvariant();
+                var parts = text.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                var command = parts[0].ToLowerInvariant();
 
                 switch (command)
                 {
@@ -70,7 +76,46 @@ public sealed class BotUpdateRouter
                         return;
 
                     case "/status":
-                        await HandleStatusAsync(bot, chatId, userId, ct);
+                        if (parts.Length > 1)
+                            await HandleWorkerStatusAsync(bot, chatId, userId, parts[1], ct);
+                        else
+                            await HandleSessionStatusAsync(bot, chatId, userId, ct);
+                        return;
+
+                    case "/list":
+                        await HandleListWorkersAsync(bot, chatId, userId, ct);
+                        return;
+
+                    case "/delete":
+                        if (parts.Length < 2)
+                        {
+                            await bot.SendMessage(chatId, "Usage: /delete <worker-name>",
+                                cancellationToken: ct);
+                            return;
+                        }
+                        await HandleDeleteWorkerAsync(bot, chatId, userId, parts[1], ct);
+                        return;
+
+                    case "/analytics":
+                        if (parts.Length < 2)
+                        {
+                            await bot.SendMessage(chatId, "Usage: /analytics <worker-name>",
+                                cancellationToken: ct);
+                            return;
+                        }
+                        await HandleAnalyticsAsync(bot, chatId, userId, parts[1], ct);
+                        return;
+
+                    case "/kv":
+                        await HandleKvCommandAsync(bot, chatId, userId, parts, ct);
+                        return;
+
+                    case "/destroy":
+                        await HandleDestroyAsync(bot, chatId, userId, ct);
+                        return;
+
+                    case "/info":
+                        await HandleInfoAsync(bot, chatId, userId, ct);
                         return;
 
                     default:
@@ -99,44 +144,43 @@ public sealed class BotUpdateRouter
         }
     }
 
+    // --- Help ---
+
     private async Task HandleHelpAsync(ITelegramBotClient bot, long chatId, CancellationToken ct)
     {
         const string helpMessage = """
             <b>CloudflareWorkerBot - Help</b>
 
-            <b>What does this bot do?</b>
-            This bot deploys a Cloudflare Worker to your account with:
-              - A Worker with admin panel and health check
-              - A KV namespace for storage
-              - A secure ADMIN password
+            <b>Deployment:</b>
+              /start  - Deploy a new Worker (Edge Tunnel or BPB)
 
-            <b>Commands:</b>
-              /start  - Deploy a new Worker
-              /status - Check your progress
-              /help   - Show this message
-              /cancel - Cancel current session
+            <b>Worker Management:</b>
+              /list        - List all workers in your account
+              /status NAME - Check worker status
+              /delete NAME - Delete a worker
+              /analytics NAME - View worker analytics
 
-            <b>What you need:</b>
+            <b>KV Storage:</b>
+              /kv list              - List KV namespaces
+              /kv keys NAMESPACE    - List keys in a namespace
+              /kv get NAMESPACE KEY - Read a KV value
+              /kv put NAMESPACE KEY VALUE - Write a KV value
+              /kv del NAMESPACE KEY - Delete a KV key
 
-            1. A free Cloudflare account:
-               <a href="https://dash.cloudflare.com/sign-up">https://dash.cloudflare.com/sign-up</a>
-
-            2. An API Token:
-               Open this link (permissions pre-selected):
-               <a href="https://dash.cloudflare.com/profile/api-tokens?permissionGroupKeys=%5B%7B%22key%22%3A%22workers_scripts%22%2C%22type%22%3A%22edit%22%7D%2C%7B%22key%22%3A%22workers_kv_storage%22%2C%22type%22%3A%22edit%22%7D%5D&accountId=*&name=CloudflareWorkerBot-Token">https://dash.cloudflare.com/profile/api-tokens?permissionGroupKeys=...&amp;name=CloudflareWorkerBot-Token</a>
-               Review the permissions and click <b>Create Token</b>.
-               Copy the token immediately (shown only once!).
-
-            Your Account ID is fetched automatically.
-
-            Send /start to begin deployment.
+            <b>Account:</b>
+              /info    - Account overview
+              /destroy - Remove all bot-deployed workers + KV
+              /status  - Current session status
+              /cancel  - Cancel current session
             """;
 
         await bot.SendMessage(chatId, helpMessage,
             parseMode: ParseMode.Html, cancellationToken: ct);
     }
 
-    private async Task HandleStatusAsync(ITelegramBotClient bot, long chatId, long userId, CancellationToken ct)
+    // --- Session Status ---
+
+    private async Task HandleSessionStatusAsync(ITelegramBotClient bot, long chatId, long userId, CancellationToken ct)
     {
         if (!_sessionManager.TryGetSession(userId, out var session))
         {
@@ -152,9 +196,351 @@ public sealed class BotUpdateRouter
             $"API Token: {(session.ApiToken is not null ? "\u2713" : "\u2717")}\n" +
             $"Account ID: {(session.AccountId is not null ? "\u2713" : "\u2717")}\n" +
             $"Worker Name: {(session.WorkerName is not null ? "\u2713" : "\u2717")}\n" +
-            $"Admin Secret: {(session.AdminSecret is not null ? "\u2713" : "\u2717")}\n" +
-            $"KV Name: {(session.KvName is not null ? "\u2713" : "\u2717")}\n\n" +
+            $"Admin Secret: {(session.AdminSecret is not null ? "\u2713" : "\u2717")}\n\n" +
             $"Last activity: {session.LastActivity:HH:mm:ss} UTC",
             parseMode: ParseMode.Html, cancellationToken: ct);
     }
+
+    // --- Worker Management ---
+
+    private async Task HandleListWorkersAsync(ITelegramBotClient bot, long chatId, long userId, CancellationToken ct)
+    {
+        if (!TryGetCredentials(userId, out var apiToken, out var accountId))
+        {
+            await bot.SendMessage(chatId, "No active session. Send /start first.",
+                cancellationToken: ct);
+            return;
+        }
+
+        try
+        {
+            var workers = await _cloudflareApi.ListWorkersAsync(apiToken, accountId, ct);
+            if (workers.Count == 0)
+            {
+                await bot.SendMessage(chatId, "No workers found in this account.",
+                    cancellationToken: ct);
+                return;
+            }
+
+            var list = string.Join("\n", workers.Select(w =>
+                $"  \u2022 <code>{w.Id}</code>\n    Modified: {w.ModifiedOn}"));
+
+            await bot.SendMessage(chatId,
+                $"<b>Workers ({workers.Count}):</b>\n\n{list}",
+                parseMode: ParseMode.Html, cancellationToken: ct);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to list workers for user {UserId}", userId);
+            await bot.SendMessage(chatId,
+                $"<b>Error:</b> <code>{EscapeHtml(ex.Message)}</code>",
+                parseMode: ParseMode.Html, cancellationToken: ct);
+        }
+    }
+
+    private async Task HandleWorkerStatusAsync(ITelegramBotClient bot, long chatId, long userId, string workerName, CancellationToken ct)
+    {
+        if (!TryGetCredentials(userId, out var apiToken, out var accountId))
+        {
+            await bot.SendMessage(chatId, "No active session. Send /start first.",
+                cancellationToken: ct);
+            return;
+        }
+
+        try
+        {
+            var settings = await _cloudflareApi.GetWorkerSettingsAsync(apiToken, accountId, workerName, ct);
+            var routes = settings.Routes.Count > 0
+                ? string.Join("\n", settings.Routes.Select(r => $"  \u2022 {r.Pattern}"))
+                : "  (none)";
+
+            await bot.SendMessage(chatId,
+                $"<b>Worker: {EscapeHtml(settings.Name)}</b>\n\n" +
+                $"ID: <code>{settings.Id}</code>\n" +
+                $"workers.dev: <b>{(settings.WorkersDev ? "enabled" : "disabled")}</b>\n" +
+                $"Routes:\n{routes}",
+                parseMode: ParseMode.Html, cancellationToken: ct);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to get worker status for user {UserId}", userId);
+            await bot.SendMessage(chatId,
+                $"<b>Error:</b> <code>{EscapeHtml(ex.Message)}</code>",
+                parseMode: ParseMode.Html, cancellationToken: ct);
+        }
+    }
+
+    private async Task HandleDeleteWorkerAsync(ITelegramBotClient bot, long chatId, long userId, string workerName, CancellationToken ct)
+    {
+        if (!TryGetCredentials(userId, out var apiToken, out var accountId))
+        {
+            await bot.SendMessage(chatId, "No active session. Send /start first.",
+                cancellationToken: ct);
+            return;
+        }
+
+        try
+        {
+            await _cloudflareApi.DeleteWorkerAsync(apiToken, accountId, workerName, ct);
+            await bot.SendMessage(chatId,
+                $"<b>Worker deleted:</b> <code>{EscapeHtml(workerName)}</code>",
+                parseMode: ParseMode.Html, cancellationToken: ct);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to delete worker for user {UserId}", userId);
+            await bot.SendMessage(chatId,
+                $"<b>Error:</b> <code>{EscapeHtml(ex.Message)}</code>",
+                parseMode: ParseMode.Html, cancellationToken: ct);
+        }
+    }
+
+    private async Task HandleAnalyticsAsync(ITelegramBotClient bot, long chatId, long userId, string workerName, CancellationToken ct)
+    {
+        if (!TryGetCredentials(userId, out var apiToken, out var accountId))
+        {
+            await bot.SendMessage(chatId, "No active session. Send /start first.",
+                cancellationToken: ct);
+            return;
+        }
+
+        try
+        {
+            var analytics = await _cloudflareApi.GetWorkerAnalyticsAsync(apiToken, accountId, workerName, ct);
+            var totalRequests = analytics.Requests.Values.Sum();
+            var totalErrors = analytics.Errors.Values.Sum();
+            var totalCpu = analytics.CpuTime.Values.Sum();
+
+            await bot.SendMessage(chatId,
+                $"<b>Analytics: {EscapeHtml(workerName)}</b>\n\n" +
+                $"Requests: <b>{totalRequests:N0}</b>\n" +
+                $"Errors: <b>{totalErrors:N0}</b>\n" +
+                $"CPU Time: <b>{totalCpu:N0}ms</b>",
+                parseMode: ParseMode.Html, cancellationToken: ct);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to get analytics for user {UserId}", userId);
+            await bot.SendMessage(chatId,
+                $"<b>Error:</b> <code>{EscapeHtml(ex.Message)}</code>",
+                parseMode: ParseMode.Html, cancellationToken: ct);
+        }
+    }
+
+    // --- KV Storage ---
+
+    private async Task HandleKvCommandAsync(ITelegramBotClient bot, long chatId, long userId, string[] parts, CancellationToken ct)
+    {
+        if (!TryGetCredentials(userId, out var apiToken, out var accountId))
+        {
+            await bot.SendMessage(chatId, "No active session. Send /start first.",
+                cancellationToken: ct);
+            return;
+        }
+
+        if (parts.Length < 2)
+        {
+            await bot.SendMessage(chatId,
+                "Usage:\n" +
+                "/kv list - List namespaces\n" +
+                "/kv keys NAMESPACE - List keys\n" +
+                "/kv get NAMESPACE KEY - Read value\n" +
+                "/kv put NAMESPACE KEY VALUE - Write value\n" +
+                "/kv del NAMESPACE KEY - Delete key",
+                cancellationToken: ct);
+            return;
+        }
+
+        var subCommand = parts[1].ToLowerInvariant();
+
+        try
+        {
+            switch (subCommand)
+            {
+                case "list":
+                    var namespaces = await _cloudflareApi.ListKvNamespacesAsync(apiToken, accountId, ct);
+                    if (namespaces.Count == 0)
+                    {
+                        await bot.SendMessage(chatId, "No KV namespaces found.",
+                            cancellationToken: ct);
+                        return;
+                    }
+                    var nsList = string.Join("\n", namespaces.Select(n =>
+                        $"  \u2022 <code>{n.Id}</code> ({n.Title})"));
+                    await bot.SendMessage(chatId,
+                        $"<b>KV Namespaces ({namespaces.Count}):</b>\n\n{nsList}",
+                        parseMode: ParseMode.Html, cancellationToken: ct);
+                    break;
+
+                case "keys":
+                    if (parts.Length < 3)
+                    {
+                        await bot.SendMessage(chatId, "Usage: /kv keys <namespace-id>",
+                            cancellationToken: ct);
+                        return;
+                    }
+                    var keys = await _cloudflareApi.ListKvKeysAsync(apiToken, accountId, parts[2], ct);
+                    if (keys.Count == 0)
+                    {
+                        await bot.SendMessage(chatId, "No keys found in this namespace.",
+                            cancellationToken: ct);
+                        return;
+                    }
+                    var keyList = string.Join("\n", keys.Select(k =>
+                        $"  \u2022 <code>{k.Name}</code>"));
+                    await bot.SendMessage(chatId,
+                        $"<b>Keys in namespace ({keys.Count}):</b>\n\n{keyList}",
+                        parseMode: ParseMode.Html, cancellationToken: ct);
+                    break;
+
+                case "get":
+                    if (parts.Length < 4)
+                    {
+                        await bot.SendMessage(chatId, "Usage: /kv get <namespace-id> <key>",
+                            cancellationToken: ct);
+                        return;
+                    }
+                    var value = await _cloudflareApi.GetKvValueAsync(apiToken, accountId, parts[2], parts[3], ct);
+                    var display = value.Length > 3000 ? value[..3000] + "..." : value;
+                    await bot.SendMessage(chatId,
+                        $"<b>Value of {EscapeHtml(parts[3])}:</b>\n\n<code>{EscapeHtml(display)}</code>",
+                        parseMode: ParseMode.Html, cancellationToken: ct);
+                    break;
+
+                case "put":
+                    if (parts.Length < 5)
+                    {
+                        await bot.SendMessage(chatId, "Usage: /kv put <namespace-id> <key> <value>",
+                            cancellationToken: ct);
+                        return;
+                    }
+                    var putValue = string.Join(' ', parts[4..]);
+                    await _cloudflareApi.WriteKvValueAsync(apiToken, accountId, parts[2], parts[3], putValue, ct);
+                    await bot.SendMessage(chatId,
+                        $"<b>Value written</b> to key <code>{EscapeHtml(parts[3])}</code>",
+                        parseMode: ParseMode.Html, cancellationToken: ct);
+                    break;
+
+                case "del":
+                case "delete":
+                    if (parts.Length < 4)
+                    {
+                        await bot.SendMessage(chatId, "Usage: /kv del <namespace-id> <key>",
+                            cancellationToken: ct);
+                        return;
+                    }
+                    await _cloudflareApi.DeleteKvKeyAsync(apiToken, accountId, parts[2], parts[3], ct);
+                    await bot.SendMessage(chatId,
+                        $"<b>Key deleted:</b> <code>{EscapeHtml(parts[3])}</code>",
+                        parseMode: ParseMode.Html, cancellationToken: ct);
+                    break;
+
+                default:
+                    await bot.SendMessage(chatId, "Unknown /kv subcommand. Use /kv for help.",
+                        cancellationToken: ct);
+                    break;
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "KV operation failed for user {UserId}", userId);
+            await bot.SendMessage(chatId,
+                $"<b>Error:</b> <code>{EscapeHtml(ex.Message)}</code>",
+                parseMode: ParseMode.Html, cancellationToken: ct);
+        }
+    }
+
+    // --- Destroy & Info ---
+
+    private async Task HandleDestroyAsync(ITelegramBotClient bot, long chatId, long userId, CancellationToken ct)
+    {
+        if (!TryGetCredentials(userId, out var apiToken, out var accountId))
+        {
+            await bot.SendMessage(chatId, "No active session. Send /start first.",
+                cancellationToken: ct);
+            return;
+        }
+
+        try
+        {
+            var workers = await _cloudflareApi.ListWorkersAsync(apiToken, accountId, ct);
+            var namespaces = await _cloudflareApi.ListKvNamespacesAsync(apiToken, accountId, ct);
+
+            var deletedWorkers = 0;
+            foreach (var w in workers)
+            {
+                await _cloudflareApi.DeleteWorkerAsync(apiToken, accountId, w.Id, ct);
+                deletedWorkers++;
+            }
+
+            var deletedNs = 0;
+            foreach (var ns in namespaces)
+            {
+                await _cloudflareApi.DeleteKvNamespaceAsync(apiToken, accountId, ns.Id, ct);
+                deletedNs++;
+            }
+
+            await bot.SendMessage(chatId,
+                $"<b>Destroy complete!</b>\n\n" +
+                $"  Deleted {deletedWorkers} worker(s)\n" +
+                $"  Deleted {deletedNs} KV namespace(s)",
+                parseMode: ParseMode.Html, cancellationToken: ct);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Destroy failed for user {UserId}", userId);
+            await bot.SendMessage(chatId,
+                $"<b>Error:</b> <code>{EscapeHtml(ex.Message)}</code>",
+                parseMode: ParseMode.Html, cancellationToken: ct);
+        }
+    }
+
+    private async Task HandleInfoAsync(ITelegramBotClient bot, long chatId, long userId, CancellationToken ct)
+    {
+        if (!TryGetCredentials(userId, out var apiToken, out var accountId))
+        {
+            await bot.SendMessage(chatId, "No active session. Send /start first.",
+                cancellationToken: ct);
+            return;
+        }
+
+        try
+        {
+            var workers = await _cloudflareApi.ListWorkersAsync(apiToken, accountId, ct);
+            var namespaces = await _cloudflareApi.ListKvNamespacesAsync(apiToken, accountId, ct);
+            var subdomain = await _cloudflareApi.GetWorkersDevSubdomainAsync(apiToken, accountId, ct);
+
+            await bot.SendMessage(chatId,
+                $"<b>Account Overview</b>\n\n" +
+                $"Account ID: <code>{accountId}</code>\n" +
+                $"workers.dev: <code>{(string.IsNullOrEmpty(subdomain) ? "(not set)" : subdomain + ".workers.dev")}</code>\n" +
+                $"Workers: <b>{workers.Count}</b>\n" +
+                $"KV Namespaces: <b>{namespaces.Count}</b>",
+                parseMode: ParseMode.Html, cancellationToken: ct);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to get info for user {UserId}", userId);
+            await bot.SendMessage(chatId,
+                $"<b>Error:</b> <code>{EscapeHtml(ex.Message)}</code>",
+                parseMode: ParseMode.Html, cancellationToken: ct);
+        }
+    }
+
+    // --- Helpers ---
+
+    private bool TryGetCredentials(long userId, out string apiToken, out string accountId)
+    {
+        apiToken = "";
+        accountId = "";
+        if (!_sessionManager.TryGetSession(userId, out var session) ||
+            session.ApiToken is null || session.AccountId is null)
+            return false;
+        apiToken = session.ApiToken;
+        accountId = session.AccountId;
+        return true;
+    }
+
+    private static string EscapeHtml(string text) =>
+        text.Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;");
 }

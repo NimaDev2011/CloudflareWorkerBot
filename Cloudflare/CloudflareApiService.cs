@@ -163,6 +163,201 @@ public sealed class CloudflareApiService
         return apiResponse.Result;
     }
 
+    // --- Worker Management ---
+
+    public async Task<List<WorkerScriptResult>> ListWorkersAsync(
+        string apiToken, string accountId, CancellationToken ct)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get,
+            $"/client/v4/accounts/{accountId}/workers/scripts");
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiToken);
+
+        var response = await _httpClient.SendAsync(request, ct);
+        var body = await response.Content.ReadAsStringAsync(ct);
+
+        var apiResponse = JsonSerializer.Deserialize<CloudflareApiListResponse<WorkerScriptResult>>(body, JsonOptions);
+        if (apiResponse is null || !apiResponse.Success)
+        {
+            var errors = string.Join(", ", apiResponse?.Errors.Select(e => e.Message) ?? ["Unknown error"]);
+            throw new InvalidOperationException($"Failed to list workers: {errors}");
+        }
+        return apiResponse.Result;
+    }
+
+    public async Task<WorkerSettingsResult> GetWorkerSettingsAsync(
+        string apiToken, string accountId, string scriptName, CancellationToken ct)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get,
+            $"/client/v4/accounts/{accountId}/workers/scripts/{scriptName}/settings");
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiToken);
+
+        var response = await _httpClient.SendAsync(request, ct);
+        var body = await response.Content.ReadAsStringAsync(ct);
+
+        var apiResponse = JsonSerializer.Deserialize<CloudflareApiResponse<WorkerSettingsResult>>(body, JsonOptions);
+        if (apiResponse is null || !apiResponse.Success || apiResponse.Result is null)
+        {
+            var errors = string.Join(", ", apiResponse?.Errors.Select(e => e.Message) ?? ["Unknown error"]);
+            throw new InvalidOperationException($"Failed to get worker settings: {errors}");
+        }
+        return apiResponse.Result;
+    }
+
+    public async Task DeleteWorkerAsync(
+        string apiToken, string accountId, string scriptName, CancellationToken ct)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Delete,
+            $"/client/v4/accounts/{accountId}/workers/scripts/{scriptName}");
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiToken);
+
+        var response = await _httpClient.SendAsync(request, ct);
+        var body = await response.Content.ReadAsStringAsync(ct);
+        _logger.LogInformation("DeleteWorker {ScriptName} -> {Status}", scriptName, response.StatusCode);
+
+        var apiResponse = JsonSerializer.Deserialize<CloudflareApiResponse<object>>(body, JsonOptions);
+        if (apiResponse is null || !apiResponse.Success)
+        {
+            var errors = string.Join(", ", apiResponse?.Errors.Select(e => e.Message) ?? ["Unknown error"]);
+            throw new InvalidOperationException($"Failed to delete worker: {errors}");
+        }
+    }
+
+    // --- Analytics ---
+
+    public async Task<WorkerAnalyticsResult> GetWorkerAnalyticsAsync(
+        string apiToken, string accountId, string scriptName, CancellationToken ct)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get,
+            $"/client/v4/accounts/{accountId}/workers/scripts/{scriptName}/analytics");
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiToken);
+
+        var response = await _httpClient.SendAsync(request, ct);
+        var body = await response.Content.ReadAsStringAsync(ct);
+        _logger.LogInformation("GetWorkerAnalytics {ScriptName} -> {Status}", scriptName, response.StatusCode);
+
+        var apiResponse = JsonSerializer.Deserialize<CloudflareApiResponse<WorkerAnalyticsResult>>(body, JsonOptions);
+        if (apiResponse is null || !apiResponse.Success || apiResponse.Result is null)
+        {
+            var errors = string.Join(", ", apiResponse?.Errors.Select(e => e.Message) ?? ["Unknown error"]);
+            throw new InvalidOperationException($"Failed to get analytics: {errors}");
+        }
+        return apiResponse.Result;
+    }
+
+    // --- KV Storage ---
+
+    public async Task<List<KvNamespaceResult>> ListKvNamespacesAsync(
+        string apiToken, string accountId, CancellationToken ct)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get,
+            $"/client/v4/accounts/{accountId}/storage/kv/namespaces");
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiToken);
+
+        var response = await _httpClient.SendAsync(request, ct);
+        var body = await response.Content.ReadAsStringAsync(ct);
+
+        var apiResponse = JsonSerializer.Deserialize<CloudflareApiListResponse<KvNamespaceResult>>(body, JsonOptions);
+        if (apiResponse is null || !apiResponse.Success)
+        {
+            var errors = string.Join(", ", apiResponse?.Errors.Select(e => e.Message) ?? ["Unknown error"]);
+            throw new InvalidOperationException($"Failed to list KV namespaces: {errors}");
+        }
+        return apiResponse.Result;
+    }
+
+    public async Task<List<KvKeyResult>> ListKvKeysAsync(
+        string apiToken, string accountId, string namespaceId, CancellationToken ct)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get,
+            $"/client/v4/accounts/{accountId}/storage/kv/namespaces/{namespaceId}/keys");
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiToken);
+
+        var response = await _httpClient.SendAsync(request, ct);
+        var body = await response.Content.ReadAsStringAsync(ct);
+
+        var apiResponse = JsonSerializer.Deserialize<CloudflareApiListResponse<KvKeyResult>>(body, JsonOptions);
+        if (apiResponse is null || !apiResponse.Success)
+        {
+            var errors = string.Join(", ", apiResponse?.Errors.Select(e => e.Message) ?? ["Unknown error"]);
+            throw new InvalidOperationException($"Failed to list KV keys: {errors}");
+        }
+        return apiResponse.Result;
+    }
+
+    public async Task<string> GetKvValueAsync(
+        string apiToken, string accountId, string namespaceId, string key, CancellationToken ct)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get,
+            $"/client/v4/accounts/{accountId}/storage/kv/namespaces/{namespaceId}/values/{Uri.EscapeDataString(key)}");
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiToken);
+
+        var response = await _httpClient.SendAsync(request, ct);
+        if (!response.IsSuccessStatusCode)
+        {
+            var errorBody = await response.Content.ReadAsStringAsync(ct);
+            throw new InvalidOperationException($"Failed to get KV value: {response.StatusCode}");
+        }
+        return await response.Content.ReadAsStringAsync(ct);
+    }
+
+    public async Task WriteKvValueAsync(
+        string apiToken, string accountId, string namespaceId, string key, string value, CancellationToken ct)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Put,
+            $"/client/v4/accounts/{accountId}/storage/kv/namespaces/{namespaceId}/values/{Uri.EscapeDataString(key)}");
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiToken);
+        request.Content = new StringContent(value, Encoding.UTF8, "text/plain");
+
+        var response = await _httpClient.SendAsync(request, ct);
+        var body = await response.Content.ReadAsStringAsync(ct);
+        _logger.LogInformation("WriteKvValue key={Key} -> {Status}", key, response.StatusCode);
+
+        var apiResponse = JsonSerializer.Deserialize<CloudflareApiResponse<object>>(body, JsonOptions);
+        if (apiResponse is null || !apiResponse.Success)
+        {
+            var errors = string.Join(", ", apiResponse?.Errors.Select(e => e.Message) ?? ["Unknown error"]);
+            throw new InvalidOperationException($"Failed to write KV value: {errors}");
+        }
+    }
+
+    public async Task DeleteKvKeyAsync(
+        string apiToken, string accountId, string namespaceId, string key, CancellationToken ct)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Delete,
+            $"/client/v4/accounts/{accountId}/storage/kv/namespaces/{namespaceId}/values/{Uri.EscapeDataString(key)}");
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiToken);
+
+        var response = await _httpClient.SendAsync(request, ct);
+        _logger.LogInformation("DeleteKvKey key={Key} -> {Status}", key, response.StatusCode);
+
+        if (!response.IsSuccessStatusCode)
+        {
+            var body = await response.Content.ReadAsStringAsync(ct);
+            var apiResponse = JsonSerializer.Deserialize<CloudflareApiResponse<object>>(body, JsonOptions);
+            var errors = string.Join(", ", apiResponse?.Errors.Select(e => e.Message) ?? ["Unknown error"]);
+            throw new InvalidOperationException($"Failed to delete KV key: {errors}");
+        }
+    }
+
+    public async Task DeleteKvNamespaceAsync(
+        string apiToken, string accountId, string namespaceId, CancellationToken ct)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Delete,
+            $"/client/v4/accounts/{accountId}/storage/kv/namespaces/{namespaceId}");
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiToken);
+
+        var response = await _httpClient.SendAsync(request, ct);
+        _logger.LogInformation("DeleteKvNamespace {NamespaceId} -> {Status}", namespaceId, response.StatusCode);
+
+        if (!response.IsSuccessStatusCode)
+        {
+            var body = await response.Content.ReadAsStringAsync(ct);
+            var apiResponse = JsonSerializer.Deserialize<CloudflareApiResponse<object>>(body, JsonOptions);
+            var errors = string.Join(", ", apiResponse?.Errors.Select(e => e.Message) ?? ["Unknown error"]);
+            throw new InvalidOperationException($"Failed to delete KV namespace: {errors}");
+        }
+    }
+
     public async Task SetSecretViaWranglerAsync(
         string apiToken, string accountId, string scriptName,
         string secretName, string secretValue, CancellationToken ct)
