@@ -49,7 +49,7 @@ public sealed class BotUpdateRouter
                             "<b>You need a free Cloudflare account.</b> If you don't have one:\n" +
                             "Go to <code>https://dash.cloudflare.com/sign-up</code>\n\n" +
                             "Open this link to create an API token with the right permissions pre-selected:\n\n" +
-                            "<code>https://dash.cloudflare.com/profile/api-tokens?permissionGroupKeys=%5B%7B%22key%22%3A%22workers_scripts%22%2C%22type%22%3A%22edit%22%7D%2C%7B%22key%22%3A%22workers_kv_storage%22%2C%22type%22%3A%22edit%22%7D%5D&accountId=*</code>\n\n" +
+                            "<code>https://dash.cloudflare.com/profile/api-tokens?permissionGroupKeys=%5B%7B%22key%22%3A%22workers_scripts%22%2C%22type%22%3A%22edit%22%7D%2C%7B%22key%22%3A%22workers_kv_storage%22%2C%22type%22%3A%22edit%22%7D%5D&accountId=*&name=CloudflareWorkerBot-Token</code>\n\n" +
                             "Just review the permissions and click <b>Create Token</b>.\n\n" +
                             "Send me the token (shown only once!):",
                             parseMode: ParseMode.Html, cancellationToken: ct);
@@ -121,7 +121,7 @@ public sealed class BotUpdateRouter
 
             2. An API Token:
                Open this link (permissions pre-selected):
-               <code>https://dash.cloudflare.com/profile/api-tokens?permissionGroupKeys=%5B%7B%22key%22%3A%22workers_scripts%22%2C%22type%22%3A%22edit%22%7D%2C%7B%22key%22%3A%22workers_kv_storage%22%2C%22type%22%3A%22edit%22%7D%5D&accountId=*</code>
+               <code>https://dash.cloudflare.com/profile/api-tokens?permissionGroupKeys=%5B%7B%22key%22%3A%22workers_scripts%22%2C%22type%22%3A%22edit%22%7D%2C%7B%22key%22%3A%22workers_kv_storage%22%2C%22type%22%3A%22edit%22%7D%5D&accountId=*&name=CloudflareWorkerBot-Token</code>
                Review the permissions and click <b>Create Token</b>.
                Copy the token immediately (shown only once!).
 
