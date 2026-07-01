@@ -319,18 +319,33 @@ public sealed class ConversationHandler
             var subdomain = await _cloudflareApi.GetWorkersDevSubdomainAsync(
                 session.ApiToken!, session.AccountId!, ct);
 
-            var successMsg = $"""
-                <b>Deployment Complete! (Edge Tunnel)</b>
+            var successMsg = string.IsNullOrEmpty(subdomain)
+                ? $"""
+                    <b>Deployment Complete! (Edge Tunnel)</b>
 
-                {string.Join("\n", completed.Select(s => $"  \u2713 {s}"))}
+                    {string.Join("\n", completed.Select(s => $"  \u2713 {s}"))}
 
-                <b>Worker name:</b> <code>{session.WorkerName}</code>
+                    <b>Worker name:</b> <code>{session.WorkerName}</code>
 
-                <b>Your Worker URL:</b>
-                <a href="https://{session.WorkerName}.{subdomain}.workers.dev/admin?key={session.AdminSecret}">https://{session.WorkerName}.{subdomain}.workers.dev/admin?key={session.AdminSecret}</a>
+                    <b>URL:</b> Check your Cloudflare dashboard at
+                    <a href="https://dash.cloudflare.com">https://dash.cloudflare.com</a>
+                    to find your workers.dev subdomain, then visit:
+                    <code>https://{session.WorkerName}.&lt;your-subdomain&gt;.workers.dev/admin?key={session.AdminSecret}</code>
 
-                Send /start to deploy another Worker.
-                """;
+                    Send /start to deploy another Worker.
+                    """
+                : $"""
+                    <b>Deployment Complete! (Edge Tunnel)</b>
+
+                    {string.Join("\n", completed.Select(s => $"  \u2713 {s}"))}
+
+                    <b>Worker name:</b> <code>{session.WorkerName}</code>
+
+                    <b>Your Worker URL:</b>
+                    <a href="https://{session.WorkerName}.{subdomain}.workers.dev/admin?key={session.AdminSecret}">https://{session.WorkerName}.{subdomain}.workers.dev/admin?key={session.AdminSecret}</a>
+
+                    Send /start to deploy another Worker.
+                    """;
 
             await bot.SendMessage(chatId, successMsg,
                 parseMode: ParseMode.Html, cancellationToken: ct);
@@ -429,27 +444,42 @@ public sealed class ConversationHandler
             var subdomain = await _cloudflareApi.GetWorkersDevSubdomainAsync(
                 session.ApiToken!, session.AccountId!, ct);
 
-            var panelUrl = $"https://{session.WorkerName}.{subdomain}.workers.dev/panel/{subPath}";
-            var subUrl = $"https://{session.WorkerName}.{subdomain}.workers.dev/sub/normal/{subPath}";
+            var successMsg = string.IsNullOrEmpty(subdomain)
+                ? $"""
+                    <b>Deployment Complete! (BPB Panel)</b>
 
-            var successMsg = $"""
-                <b>Deployment Complete! (BPB Panel)</b>
+                    {string.Join("\n", completed.Select(s => $"  \u2713 {s}"))}
 
-                {string.Join("\n", completed.Select(s => $"  \u2713 {s}"))}
+                    <b>Worker name:</b> <code>{session.WorkerName}</code>
+                    <b>UUID:</b> <code>{uuid}</code>
+                    <b>TR_PASS:</b> <code>{session.AdminSecret}</code>
+                    <b>SUB_PATH:</b> <code>{subPath}</code>
 
-                <b>Worker name:</b> <code>{session.WorkerName}</code>
-                <b>UUID:</b> <code>{uuid}</code>
-                <b>TR_PASS:</b> <code>{session.AdminSecret}</code>
-                <b>SUB_PATH:</b> <code>{subPath}</code>
+                    <b>URLs:</b> Check your Cloudflare dashboard at
+                    <a href="https://dash.cloudflare.com">https://dash.cloudflare.com</a>
+                    to find your workers.dev subdomain, then visit:
+                    <code>https://{session.WorkerName}.&lt;your-subdomain&gt;.workers.dev/panel/{subPath}</code>
 
-                <b>Panel URL:</b>
-                <a href="{panelUrl}">{panelUrl}</a>
+                    Send /start to deploy another Worker.
+                    """
+                : $"""
+                    <b>Deployment Complete! (BPB Panel)</b>
 
-                <b>Subscription URL:</b>
-                <a href="{subUrl}">{subUrl}</a>
+                    {string.Join("\n", completed.Select(s => $"  \u2713 {s}"))}
 
-                Send /start to deploy another Worker.
-                """;
+                    <b>Worker name:</b> <code>{session.WorkerName}</code>
+                    <b>UUID:</b> <code>{uuid}</code>
+                    <b>TR_PASS:</b> <code>{session.AdminSecret}</code>
+                    <b>SUB_PATH:</b> <code>{subPath}</code>
+
+                    <b>Panel URL:</b>
+                    <a href="https://{session.WorkerName}.{subdomain}.workers.dev/panel/{subPath}">https://{session.WorkerName}.{subdomain}.workers.dev/panel/{subPath}</a>
+
+                    <b>Subscription URL:</b>
+                    <a href="https://{session.WorkerName}.{subdomain}.workers.dev/sub/normal/{subPath}">https://{session.WorkerName}.{subdomain}.workers.dev/sub/normal/{subPath}</a>
+
+                    Send /start to deploy another Worker.
+                    """;
 
             await bot.SendMessage(chatId, successMsg,
                 parseMode: ParseMode.Html, cancellationToken: ct);
