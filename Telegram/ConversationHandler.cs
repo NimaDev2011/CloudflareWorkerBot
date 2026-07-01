@@ -119,13 +119,28 @@ public sealed class ConversationHandler
             {
                 session.AccountId = accounts[0].Id;
                 session.WorkerName = GenerateWorkerName();
-                session.CurrentStep = ConversationStep.AdminSecret;
-                await bot.SendMessage(chatId,
-                    $"<b>Account found:</b> {EscapeHtml(accounts[0].Name)}\n" +
-                    $"<b>Account ID:</b> <code>{accounts[0].Id}</code>\n" +
-                    $"<b>Worker name:</b> <code>{session.WorkerName}</code>\n\n" +
-                    AskForSecretPrompt(session.DeploymentType),
-                    parseMode: ParseMode.Html, cancellationToken: ct);
+
+                if (session.DeploymentType == DeploymentType.Bpb)
+                {
+                    session.AdminSecret = WorkerScript.GenerateTrPass();
+                    session.CurrentStep = ConversationStep.Deploying;
+                    await bot.SendMessage(chatId,
+                        $"<b>Account found:</b> {EscapeHtml(accounts[0].Name)}\n" +
+                        $"<b>Worker name:</b> <code>{session.WorkerName}</code>\n\n" +
+                        "Starting BPB deployment...",
+                        parseMode: ParseMode.Html, cancellationToken: ct);
+                    await RunBpbDeploymentAsync(bot, chatId, session, ct);
+                }
+                else
+                {
+                    session.CurrentStep = ConversationStep.AdminSecret;
+                    await bot.SendMessage(chatId,
+                        $"<b>Account found:</b> {EscapeHtml(accounts[0].Name)}\n" +
+                        $"<b>Account ID:</b> <code>{accounts[0].Id}</code>\n" +
+                        $"<b>Worker name:</b> <code>{session.WorkerName}</code>\n\n" +
+                        "Please enter an <b>Admin secret value</b> (stored as the ADMIN variable):",
+                        parseMode: ParseMode.Html, cancellationToken: ct);
+                }
             }
             else
             {
@@ -167,12 +182,27 @@ public sealed class ConversationHandler
                 {
                     session.AccountId = accounts[choice - 1].Id;
                     session.WorkerName = GenerateWorkerName();
-                    session.CurrentStep = ConversationStep.AdminSecret;
-                    await bot.SendMessage(chatId,
-                        $"<b>Account selected:</b> {EscapeHtml(accounts[choice - 1].Name)}\n" +
-                        $"<b>Worker name:</b> <code>{session.WorkerName}</code>\n\n" +
-                        AskForSecretPrompt(session.DeploymentType),
-                        parseMode: ParseMode.Html, cancellationToken: ct);
+
+                    if (session.DeploymentType == DeploymentType.Bpb)
+                    {
+                        session.AdminSecret = WorkerScript.GenerateTrPass();
+                        session.CurrentStep = ConversationStep.Deploying;
+                        await bot.SendMessage(chatId,
+                            $"<b>Account selected:</b> {EscapeHtml(accounts[choice - 1].Name)}\n" +
+                            $"<b>Worker name:</b> <code>{session.WorkerName}</code>\n\n" +
+                            "Starting BPB deployment...",
+                            parseMode: ParseMode.Html, cancellationToken: ct);
+                        await RunBpbDeploymentAsync(bot, chatId, session, ct);
+                    }
+                    else
+                    {
+                        session.CurrentStep = ConversationStep.AdminSecret;
+                        await bot.SendMessage(chatId,
+                            $"<b>Account selected:</b> {EscapeHtml(accounts[choice - 1].Name)}\n" +
+                            $"<b>Worker name:</b> <code>{session.WorkerName}</code>\n\n" +
+                            "Please enter an <b>Admin secret value</b> (stored as the ADMIN variable):",
+                            parseMode: ParseMode.Html, cancellationToken: ct);
+                    }
                     return;
                 }
             }
@@ -184,22 +214,28 @@ public sealed class ConversationHandler
 
         session.AccountId = input;
         session.WorkerName = GenerateWorkerName();
-        session.CurrentStep = ConversationStep.AdminSecret;
-        await bot.SendMessage(chatId,
-            $"<b>Account ID saved!</b>\n" +
-            $"<b>Worker name:</b> <code>{session.WorkerName}</code>\n\n" +
-            AskForSecretPrompt(session.DeploymentType),
-            parseMode: ParseMode.Html, cancellationToken: ct);
-    }
 
-    private static string AskForSecretPrompt(DeploymentType type) => type switch
-    {
-        DeploymentType.Bpb =>
-            "Please enter a <b>TR_PASS value</b> (a secret password for Trojan):\n\n" +
-            "<i>Tip: You can use any random string, e.g. generate one at <a href=\"https://passwordsgenerator.net/\">passwordsgenerator.net</a></i>",
-        _ =>
-            "Please enter an <b>Admin secret value</b> (stored as the ADMIN variable):"
-    };
+        if (session.DeploymentType == DeploymentType.Bpb)
+        {
+            session.AdminSecret = WorkerScript.GenerateTrPass();
+            session.CurrentStep = ConversationStep.Deploying;
+            await bot.SendMessage(chatId,
+                $"<b>Account ID saved!</b>\n" +
+                $"<b>Worker name:</b> <code>{session.WorkerName}</code>\n\n" +
+                "Starting BPB deployment...",
+                parseMode: ParseMode.Html, cancellationToken: ct);
+            await RunBpbDeploymentAsync(bot, chatId, session, ct);
+        }
+        else
+        {
+            session.CurrentStep = ConversationStep.AdminSecret;
+            await bot.SendMessage(chatId,
+                $"<b>Account ID saved!</b>\n" +
+                $"<b>Worker name:</b> <code>{session.WorkerName}</code>\n\n" +
+                "Please enter an <b>Admin secret value</b> (stored as the ADMIN variable):",
+                parseMode: ParseMode.Html, cancellationToken: ct);
+        }
+    }
 
     private async Task HandleAdminSecretStep(ITelegramBotClient bot, long chatId, UserSession session, string input, CancellationToken ct)
     {
