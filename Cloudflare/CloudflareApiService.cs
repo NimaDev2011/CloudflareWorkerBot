@@ -123,6 +123,29 @@ public sealed class CloudflareApiService
         return "";
     }
 
+    public async Task<string> ClaimSubdomainAsync(
+        string apiToken, string accountId, string subdomain, CancellationToken ct)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Patch,
+            $"/client/v4/accounts/{accountId}/workers/subdomain");
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiToken);
+        request.Content = new StringContent(
+            JsonSerializer.Serialize(new { subdomain }, JsonOptions), Encoding.UTF8, "application/json");
+
+        var response = await _httpClient.SendAsync(request, ct);
+        var body = await response.Content.ReadAsStringAsync(ct);
+        _logger.LogInformation("ClaimSubdomain '{Subdomain}' -> {Status}", subdomain, response.StatusCode);
+
+        using var doc = JsonDocument.Parse(body);
+        if (doc.RootElement.TryGetProperty("result", out var result) &&
+            result.ValueKind == JsonValueKind.Object &&
+            result.TryGetProperty("subdomain", out var claimedSubdomain))
+        {
+            return claimedSubdomain.GetString() ?? "";
+        }
+        return "";
+    }
+
     public async Task<List<AccountResult>> GetAccountsAsync(string apiToken, CancellationToken ct)
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, "/client/v4/accounts");

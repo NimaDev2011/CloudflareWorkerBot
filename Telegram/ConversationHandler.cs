@@ -316,8 +316,7 @@ public sealed class ConversationHandler
 
             completed.Add("Admin secret configured");
 
-            var subdomain = await _cloudflareApi.GetWorkersDevSubdomainAsync(
-                session.ApiToken!, session.AccountId!, ct);
+            var subdomain = await GetOrClaimSubdomainAsync(session.ApiToken!, session.AccountId!, session.WorkerName!, ct);
 
             var successMsg = string.IsNullOrEmpty(subdomain)
                 ? $"""
@@ -441,8 +440,7 @@ public sealed class ConversationHandler
                 "<b>Step 5/5:</b> Finalizing...",
                 parseMode: ParseMode.Html, cancellationToken: ct);
 
-            var subdomain = await _cloudflareApi.GetWorkersDevSubdomainAsync(
-                session.ApiToken!, session.AccountId!, ct);
+            var subdomain = await GetOrClaimSubdomainAsync(session.ApiToken!, session.AccountId!, session.WorkerName!, ct);
 
             var successMsg = string.IsNullOrEmpty(subdomain)
                 ? $"""
@@ -512,6 +510,27 @@ public sealed class ConversationHandler
     {
         var random = Random.Shared.Next(0, 0xFFFFFF);
         return $"worker-{random:x6}";
+    }
+
+    private async Task<string> GetOrClaimSubdomainAsync(string apiToken, string accountId, string workerName, CancellationToken ct)
+    {
+        var subdomain = await _cloudflareApi.GetWorkersDevSubdomainAsync(apiToken, accountId, ct);
+        if (!string.IsNullOrEmpty(subdomain))
+            return subdomain;
+
+        // Try to claim a subdomain based on the worker name
+        var candidate = workerName.Replace("worker-", "").Replace("-", "");
+        if (candidate.Length < 3)
+            candidate = $"cfworker{Random.Shared.Next(100, 999)}";
+
+        var claimed = await _cloudflareApi.ClaimSubdomainAsync(apiToken, accountId, candidate, ct);
+        if (!string.IsNullOrEmpty(claimed))
+            return claimed;
+
+        // Try once more with a random suffix
+        var fallback = $"cfw{Random.Shared.Next(10000, 99999)}";
+        claimed = await _cloudflareApi.ClaimSubdomainAsync(apiToken, accountId, fallback, ct);
+        return claimed;
     }
 
     private static string EscapeHtml(string text) =>
