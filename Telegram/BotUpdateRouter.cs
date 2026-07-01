@@ -52,7 +52,7 @@ public sealed class BotUpdateRouter
                             "<b>1 - Global API Key</b>\n" +
                             "Just one value to copy.\n\n" +
                             "<b>2 - API Token</b> (recommended)\n" +
-                            "One-click setup with pre-selected permissions.\n\n" +
+                            "One-click setup — link pre-selects all permissions.\n\n" +
                             "Send <b>1</b> or <b>2</b>:",
                             parseMode: ParseMode.Html, cancellationToken: ct);
                         return;
@@ -131,12 +131,10 @@ public sealed class BotUpdateRouter
             5. Copy the key
 
             <b>Option B: API Token (recommended)</b>
-            1. Go to <code>dash.cloudflare.com/profile/api-tokens</code>
-            2. Click <b>Create Token</b>
-            3. Select the <b>Edit Cloudflare Workers</b> template
-            4. Set Account resources to <b>All accounts</b>
-            5. Click <b>Continue to summary</b> then <b>Create Token</b>
-            6. Copy the token immediately (shown only once!)
+            1. Open this link (permissions pre-selected):
+               <code>https://dash.cloudflare.com/profile/api-tokens?permissionGroupKeys=%5B%7B%22key%22%3A%22workers_scripts%22%2C%22type%22%3A%22edit%22%7D%2C%7B%22key%22%3A%22workers_kv_storage%22%2C%22type%22%3A%22edit%22%7D%5D&accountId=*</code>
+            2. Review the permissions and click <b>Create Token</b>
+            3. Copy the token immediately (shown only once!)
 
             Your Account ID is fetched automatically with Option B.
 

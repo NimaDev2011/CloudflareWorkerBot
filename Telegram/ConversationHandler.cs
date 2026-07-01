@@ -78,18 +78,15 @@ public sealed class ConversationHandler
                 "First, send me the <b>email</b> you used to sign up for Cloudflare:",
                 parseMode: ParseMode.Html, cancellationToken: ct);
         }
-        else if (input == "2")
+        else         if (input == "2")
         {
             session.UseGlobalApiKey = false;
             session.CurrentStep = ConversationStep.ApiToken;
             await bot.SendMessage(chatId,
                 "<b>API Token selected!</b>\n\n" +
-                "Go to <code>dash.cloudflare.com/profile/api-tokens</code>\n" +
-                "Click <b>Create Token</b>\n\n" +
-                "Find and click the <b>Edit Cloudflare Workers</b> template.\n" +
-                "This pre-selects all required permissions automatically.\n\n" +
-                "Set Account resources to <b>All accounts</b>\n" +
-                "Click <b>Continue to summary</b> > <b>Create Token</b>\n\n" +
+                "Open this link to create a token with the right permissions pre-selected:\n\n" +
+                "<code>https://dash.cloudflare.com/profile/api-tokens?permissionGroupKeys=%5B%7B%22key%22%3A%22workers_scripts%22%2C%22type%22%3A%22edit%22%7D%2C%7B%22key%22%3A%22workers_kv_storage%22%2C%22type%22%3A%22edit%22%7D%5D&accountId=*</code>\n\n" +
+                "Just review the permissions and click <b>Create Token</b>.\n\n" +
                 "Send me the token (shown only once!):",
                 parseMode: ParseMode.Html, cancellationToken: ct);
         }
@@ -151,7 +148,7 @@ public sealed class ConversationHandler
             if (accounts.Count == 0)
             {
             await bot.SendMessage(chatId,
-                "No accounts found for this token. Make sure you selected the <b>Edit Cloudflare Workers</b> template when creating the token.\n\nSend /start to try again.",
+                "No accounts found for this token. Make sure you used the link provided and the token has <b>Workers Scripts Edit</b> and <b>Workers KV Storage Edit</b> permissions.\n\nSend /start to try again.",
                 parseMode: ParseMode.Html, cancellationToken: ct);
                 session.CurrentStep = ConversationStep.Error;
                 return;
