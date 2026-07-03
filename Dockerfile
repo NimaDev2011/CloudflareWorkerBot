@@ -1,8 +1,7 @@
 FROM golang:latest AS go-build
 WORKDIR /src
 COPY Scanner/ .
-RUN go mod download
-RUN go build -o /scanner .
+RUN CGO_ENABLED=0 go build -ldflags="-s -w" -o /scanner .
 
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
