@@ -1,6 +1,6 @@
 FROM golang:latest AS go-build
 WORKDIR /src
-COPY Scanner/ .
+COPY cfscanner/ .
 RUN CGO_ENABLED=0 go build -ldflags="-s -w" -o /scanner .
 
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
