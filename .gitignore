@@ -5,3 +5,4 @@ Properties/
 *.user
 appsettings.json
 appsettings.*.json
+gitpush.bat

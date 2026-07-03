@@ -27,10 +27,12 @@ builder.Services.AddSingleton<BotUpdateRouter>();
 
 builder.Services.AddSingleton<ITelegramBotClient>(sp =>
 {
-    var token = builder.Configuration["Telegram:BotToken"];
+    // First try TELEGRAM_BOTTOKEN env var (Railway) then fallback to config key
+    var token = Environment.GetEnvironmentVariable("TELEGRAM_BOTTOKEN")
+                ?? builder.Configuration["Telegram:BotToken"];
     if (string.IsNullOrWhiteSpace(token))
     {
-        throw new InvalidOperationException("Telegram:BotToken is not configured.");
+        throw new InvalidOperationException("Telegram bot token is not configured. Set TELEGRAM_BOTTOKEN env var or Telegram:BotToken in config.");
     }
     return new TelegramBotClient(token);
 });
