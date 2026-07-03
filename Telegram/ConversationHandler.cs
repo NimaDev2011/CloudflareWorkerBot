@@ -91,7 +91,7 @@ public sealed class ConversationHandler
             await bot.SendMessage(chatId,
                 "<b>Nahan selected!</b>\n\n" +
                 "Open this link to create an API token with the right permissions pre-selected:\n\n" +
-                "<a href=\"https://dash.cloudflare.com/profile/api-tokens?permissionGroupKeys=%5B%7B%22key%22%3A%22workers_scripts%22%2C%22type%22%3A%22edit%22%7D%2C%7B%22key%22%3A%22workers_kv_storage%22%2C%22type%22%3A%22edit%22%7D%2C%7B%22key%22%3A%22d1%22%2C%22type%22%3A%22edit%22%7D%5D&accountId=*&name=CloudflareWorkerBot-Token\">https://dash.cloudflare.com/profile/api-tokens?...&amp;name=CloudflareWorkerBot-Token</a>\n\n" +
+                "<a href=\"https://dash.cloudflare.com/profile/api-tokens?permissionGroupKeys=%5B%7B%22key%22%3A%22workers_scripts%22%2C%22type%22%3A%22edit%22%7D%2C%7B%22key%22%3A%22d1%22%2C%22type%22%3A%22edit%22%7D%5D&accountId=*&name=CloudflareWorkerBot-Token\">https://dash.cloudflare.com/profile/api-tokens?...&amp;name=CloudflareWorkerBot-Token</a>\n\n" +
                 "Just review the permissions and click <b>Create Token</b>.\n\n" +
                 "Send me the token (shown only once!):",
                 parseMode: ParseMode.Html, cancellationToken: ct);
@@ -121,7 +121,7 @@ public sealed class ConversationHandler
             if (accounts.Count == 0)
             {
                 var permHint = session.DeploymentType == DeploymentType.Nahan
-                    ? "Workers Scripts Edit, Workers KV Storage Edit, and D1 Edit"
+                    ? "Workers Scripts Edit and D1 Edit"
                     : "Workers Scripts Edit and Workers KV Storage Edit";
                 await bot.SendMessage(chatId,
                     $"No accounts found for this token. Make sure the token has <b>{permHint}</b> permissions.\n\nSend /start to try again.",

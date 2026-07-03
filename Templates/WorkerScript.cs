@@ -24,7 +24,7 @@ public static class WorkerScript
         if (type == DeploymentType.Nahan)
         {
             var d1Binding = resourceId is not null
-                ? $"\"bindings\":[{{\"name\":\"IOT_DB\",\"type\":\"d1_database\",\"database_id\":\"{resourceId}\"}}]"
+                ? $"\"bindings\":[{{\"name\":\"IOT_DB\",\"type\":\"d1\",\"database_id\":\"{resourceId}\"}}]"
                 : "\"bindings\":[]";
 
             return $$"""
