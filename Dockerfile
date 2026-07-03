@@ -1,8 +1,8 @@
-FROM golang:latest AS go-build
+FROM golang:1.23-alpine AS go-build
 WORKDIR /src
 COPY cfscanner/ .
-RUN go mod download
-RUN CGO_ENABLED=0 go build -ldflags="-s -w" -o /scanner .
+RUN go mod tidy
+RUN go build -ldflags="-s -w" -o /scanner .
 
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
