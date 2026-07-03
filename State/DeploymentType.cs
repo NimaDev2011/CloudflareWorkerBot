@@ -4,5 +4,6 @@ public enum DeploymentType
 {
     EdgeTunnel,
     Bpb,
-    Nahan
+    Nahan,
+    Yonggekkk
 }

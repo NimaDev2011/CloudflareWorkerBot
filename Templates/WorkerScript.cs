@@ -10,6 +10,7 @@ public static class WorkerScript
         {
             DeploymentType.Bpb => "bpb.js",
             DeploymentType.Nahan => "nahan.js",
+            DeploymentType.Yonggekkk => "yonggekkk.js",
             _ => "edge_tunnel.js"
         };
         var path = Path.Combine(AppContext.BaseDirectory, "Workers", fileName);
@@ -21,6 +22,17 @@ public static class WorkerScript
 
     public static string GetMetadataJson(DeploymentType type, string? resourceId = null)
     {
+        if (type == DeploymentType.Yonggekkk)
+        {
+            return $$"""
+                {
+                  "main_module": "worker.js",
+                  "compatibility_date": "{{DateTime.UtcNow:yyyy-MM-dd}}",
+                  "bindings":[]
+                }
+                """;
+        }
+
         if (type == DeploymentType.Nahan)
         {
             var d1Binding = resourceId is not null

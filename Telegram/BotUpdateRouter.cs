@@ -61,7 +61,9 @@ public sealed class BotUpdateRouter
                             "BPB Panel with subscription management.\n\n" +
                             "<b>3 - Nahan</b>\n" +
                             "Nahan with D1 database and sync panel.\n\n" +
-                            "Send <b>1</b>, <b>2</b>, or <b>3</b>:",
+                            "<b>4 - Yonggekkk</b>\n" +
+                            "Yonggekkk with auto-generated UUID.\n\n" +
+                            "Send <b>1</b>, <b>2</b>, <b>3</b>, or <b>4</b>:",
                             parseMode: ParseMode.Html, cancellationToken: ct);
                         return;
 
