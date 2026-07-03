@@ -607,6 +607,7 @@ public sealed class ConversationHandler
                     {string.Join("\n", completed.Select(s => $"  \u2713 {s}"))}
 
                     <b>Worker name:</b> <code>{session.WorkerName}</code>
+                    <b>Admin password:</b> <code>admin</code>
 
                     <b>URLs:</b> Check your Cloudflare dashboard at
                     <a href="https://dash.cloudflare.com">https://dash.cloudflare.com</a>
@@ -621,6 +622,7 @@ public sealed class ConversationHandler
                     {string.Join("\n", completed.Select(s => $"  \u2713 {s}"))}
 
                     <b>Worker name:</b> <code>{session.WorkerName}</code>
+                    <b>Admin password:</b> <code>admin</code>
 
                     <b>Panel URL:</b>
                     <a href="https://{session.WorkerName}.{subdomain}.workers.dev/sync/dash">https://{session.WorkerName}.{subdomain}.workers.dev/sync/dash</a>
