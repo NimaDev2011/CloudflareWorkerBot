@@ -84,9 +84,21 @@ public sealed class ConversationHandler
                 "Send me the token (shown only once!):",
                 parseMode: ParseMode.Html, cancellationToken: ct);
         }
+        else if (input == "3")
+        {
+            session.DeploymentType = DeploymentType.Nahan;
+            session.CurrentStep = ConversationStep.ApiToken;
+            await bot.SendMessage(chatId,
+                "<b>Nahan selected!</b>\n\n" +
+                "Open this link to create an API token with the right permissions pre-selected:\n\n" +
+                "<a href=\"https://dash.cloudflare.com/profile/api-tokens?permissionGroupKeys=%5B%7B%22key%22%3A%22workers_scripts%22%2C%22type%22%3A%22edit%22%7D%2C%7B%22key%22%3A%22workers_kv_storage%22%2C%22type%22%3A%22edit%22%7D%2C%7B%22key%22%3A%22d1%22%2C%22type%22%3A%22edit%22%7D%5D&accountId=*&name=CloudflareWorkerBot-Token\">https://dash.cloudflare.com/profile/api-tokens?...&amp;name=CloudflareWorkerBot-Token</a>\n\n" +
+                "Just review the permissions and click <b>Create Token</b>.\n\n" +
+                "Send me the token (shown only once!):",
+                parseMode: ParseMode.Html, cancellationToken: ct);
+        }
         else
         {
-            await bot.SendMessage(chatId, "Please send <b>1</b> or <b>2</b>:",
+            await bot.SendMessage(chatId, "Please send <b>1</b>, <b>2</b>, or <b>3</b>:",
                 parseMode: ParseMode.Html, cancellationToken: ct);
         }
     }
@@ -108,8 +120,11 @@ public sealed class ConversationHandler
 
             if (accounts.Count == 0)
             {
+                var permHint = session.DeploymentType == DeploymentType.Nahan
+                    ? "Workers Scripts Edit, Workers KV Storage Edit, and D1 Edit"
+                    : "Workers Scripts Edit and Workers KV Storage Edit";
                 await bot.SendMessage(chatId,
-                    "No accounts found for this token. Make sure the token has <b>Workers Scripts Edit</b> and <b>Workers KV Storage Edit</b> permissions.\n\nSend /start to try again.",
+                    $"No accounts found for this token. Make sure the token has <b>{permHint}</b> permissions.\n\nSend /start to try again.",
                     parseMode: ParseMode.Html, cancellationToken: ct);
                 session.CurrentStep = ConversationStep.Error;
                 return;
@@ -130,6 +145,16 @@ public sealed class ConversationHandler
                         "Starting BPB deployment...",
                         parseMode: ParseMode.Html, cancellationToken: ct);
                     await RunBpbDeploymentAsync(bot, chatId, session, ct);
+                }
+                else if (session.DeploymentType == DeploymentType.Nahan)
+                {
+                    session.CurrentStep = ConversationStep.Deploying;
+                    await bot.SendMessage(chatId,
+                        $"<b>Account found:</b> {EscapeHtml(accounts[0].Name)}\n" +
+                        $"<b>Worker name:</b> <code>{session.WorkerName}</code>\n\n" +
+                        "Starting Nahan deployment...",
+                        parseMode: ParseMode.Html, cancellationToken: ct);
+                    await RunNahanDeploymentAsync(bot, chatId, session, ct);
                 }
                 else
                 {
@@ -194,6 +219,16 @@ public sealed class ConversationHandler
                             parseMode: ParseMode.Html, cancellationToken: ct);
                         await RunBpbDeploymentAsync(bot, chatId, session, ct);
                     }
+                    else if (session.DeploymentType == DeploymentType.Nahan)
+                    {
+                        session.CurrentStep = ConversationStep.Deploying;
+                        await bot.SendMessage(chatId,
+                            $"<b>Account selected:</b> {EscapeHtml(accounts[choice - 1].Name)}\n" +
+                            $"<b>Worker name:</b> <code>{session.WorkerName}</code>\n\n" +
+                            "Starting Nahan deployment...",
+                            parseMode: ParseMode.Html, cancellationToken: ct);
+                        await RunNahanDeploymentAsync(bot, chatId, session, ct);
+                    }
                     else
                     {
                         session.CurrentStep = ConversationStep.AdminSecret;
@@ -225,6 +260,16 @@ public sealed class ConversationHandler
                 "Starting BPB deployment...",
                 parseMode: ParseMode.Html, cancellationToken: ct);
             await RunBpbDeploymentAsync(bot, chatId, session, ct);
+        }
+        else if (session.DeploymentType == DeploymentType.Nahan)
+        {
+            session.CurrentStep = ConversationStep.Deploying;
+            await bot.SendMessage(chatId,
+                $"<b>Account ID saved!</b>\n" +
+                $"<b>Worker name:</b> <code>{session.WorkerName}</code>\n\n" +
+                "Starting Nahan deployment...",
+                parseMode: ParseMode.Html, cancellationToken: ct);
+            await RunNahanDeploymentAsync(bot, chatId, session, ct);
         }
         else
         {
@@ -487,6 +532,113 @@ public sealed class ConversationHandler
         catch (Exception ex)
         {
             _logger.LogError(ex, "BPB deployment failed for user {UserId}", session.UserId);
+            session.CurrentStep = ConversationStep.Error;
+
+            var errorMsg = $"""
+                <b>Deployment Failed</b>
+
+                Completed steps:
+                {string.Join("\n", completed.Select(s => $"  \u2713 {s}"))}
+
+                <b>Error:</b>
+                <code>{EscapeHtml(ex.Message)}</code>
+
+                Send /start to try again.
+                """;
+
+            await bot.SendMessage(chatId, errorMsg,
+                parseMode: ParseMode.Html, cancellationToken: ct);
+        }
+    }
+
+    private async Task RunNahanDeploymentAsync(ITelegramBotClient bot, long chatId, UserSession session, CancellationToken ct)
+    {
+        var completed = new List<string>();
+        var d1Name = $"d1-{Guid.NewGuid().ToString("N")[..8]}";
+
+        try
+        {
+            await bot.SendMessage(chatId,
+                "<b>Step 1/4:</b> Deploying Worker script...",
+                parseMode: ParseMode.Html, cancellationToken: ct);
+
+            var scriptContent = WorkerScript.GetScript(DeploymentType.Nahan);
+            var metadataJson = WorkerScript.GetMetadataJson(DeploymentType.Nahan);
+
+            await _cloudflareApi.DeployWorkerAsync(
+                session.ApiToken!, session.AccountId!, session.WorkerName!,
+                scriptContent, metadataJson, ct);
+
+            await _cloudflareApi.EnableWorkersDevAsync(
+                session.ApiToken!, session.AccountId!, session.WorkerName!, ct);
+
+            completed.Add("Worker script deployed");
+
+            await bot.SendMessage(chatId,
+                "<b>Step 2/4:</b> Creating D1 database...",
+                parseMode: ParseMode.Html, cancellationToken: ct);
+
+            var d1Uuid = await _cloudflareApi.CreateD1DatabaseAsync(
+                session.ApiToken!, session.AccountId!, d1Name, ct);
+
+            completed.Add($"D1 database '{d1Name}' created");
+
+            await bot.SendMessage(chatId,
+                "<b>Step 3/4:</b> Binding D1 database to Worker...",
+                parseMode: ParseMode.Html, cancellationToken: ct);
+
+            var boundMetadata = WorkerScript.GetMetadataJson(DeploymentType.Nahan, d1Uuid);
+            await _cloudflareApi.DeployWorkerAsync(
+                session.ApiToken!, session.AccountId!, session.WorkerName!,
+                scriptContent, boundMetadata, ct);
+
+            completed.Add("D1 database bound to Worker (IOT_DB)");
+
+            await bot.SendMessage(chatId,
+                "<b>Step 4/4:</b> Finalizing...",
+                parseMode: ParseMode.Html, cancellationToken: ct);
+
+            var subdomain = await GetOrClaimSubdomainAsync(session.ApiToken!, session.AccountId!, session.WorkerName!, ct);
+
+            var successMsg = string.IsNullOrEmpty(subdomain)
+                ? $"""
+                    <b>Deployment Complete! (Nahan)</b>
+
+                    {string.Join("\n", completed.Select(s => $"  \u2713 {s}"))}
+
+                    <b>Worker name:</b> <code>{session.WorkerName}</code>
+
+                    <b>URLs:</b> Check your Cloudflare dashboard at
+                    <a href="https://dash.cloudflare.com">https://dash.cloudflare.com</a>
+                    to find your workers.dev subdomain, then visit:
+                    <code>https://{session.WorkerName}.&lt;your-subdomain&gt;.workers.dev/sync/dash</code>
+
+                    Send /start to deploy another Worker.
+                    """
+                : $"""
+                    <b>Deployment Complete! (Nahan)</b>
+
+                    {string.Join("\n", completed.Select(s => $"  \u2713 {s}"))}
+
+                    <b>Worker name:</b> <code>{session.WorkerName}</code>
+
+                    <b>Panel URL:</b>
+                    <a href="https://{session.WorkerName}.{subdomain}.workers.dev/sync/dash">https://{session.WorkerName}.{subdomain}.workers.dev/sync/dash</a>
+
+                    <b>Subscription URL:</b>
+                    <a href="https://{session.WorkerName}.{subdomain}.workers.dev/sync">https://{session.WorkerName}.{subdomain}.workers.dev/sync</a>
+
+                    Send /start to deploy another Worker.
+                    """;
+
+            await bot.SendMessage(chatId, successMsg,
+                parseMode: ParseMode.Html, cancellationToken: ct);
+
+            session.CurrentStep = ConversationStep.Done;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Nahan deployment failed for user {UserId}", session.UserId);
             session.CurrentStep = ConversationStep.Error;
 
             var errorMsg = $"""

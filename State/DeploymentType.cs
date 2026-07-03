@@ -3,5 +3,6 @@ namespace CloudflareWorkerBot.State;
 public enum DeploymentType
 {
     EdgeTunnel,
-    Bpb
+    Bpb,
+    Nahan
 }

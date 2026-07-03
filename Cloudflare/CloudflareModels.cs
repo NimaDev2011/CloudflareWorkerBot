@@ -127,3 +127,15 @@ public sealed class WorkerAnalyticsResult
     [JsonPropertyName("wall_time")]
     public Dictionary<string, long> WallTime { get; set; } = [];
 }
+
+public sealed class D1DatabaseResult
+{
+    [JsonPropertyName("uuid")]
+    public string Uuid { get; set; } = "";
+
+    [JsonPropertyName("name")]
+    public string Name { get; set; } = "";
+
+    [JsonPropertyName("created_at")]
+    public string CreatedAt { get; set; } = "";
+}

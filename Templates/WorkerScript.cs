@@ -6,26 +6,46 @@ public static class WorkerScript
 {
     public static string GetScript(DeploymentType type)
     {
-        var fileName = type == DeploymentType.Bpb ? "bpb.js" : "edge_tunnel.js";
-        var path = Path.Combine(AppContext.BaseDirectory, fileName);
+        var fileName = type switch
+        {
+            DeploymentType.Bpb => "bpb.js",
+            DeploymentType.Nahan => "nahan.js",
+            _ => "edge_tunnel.js"
+        };
+        var path = Path.Combine(AppContext.BaseDirectory, "Workers", fileName);
         if (!File.Exists(path))
-            path = Path.Combine(Directory.GetCurrentDirectory(), fileName);
+            path = Path.Combine(Directory.GetCurrentDirectory(), "Workers", fileName);
 
         return File.ReadAllText(path);
     }
 
-    public static string GetMetadataJson(DeploymentType type, string? kvNamespaceId = null)
+    public static string GetMetadataJson(DeploymentType type, string? resourceId = null)
     {
+        if (type == DeploymentType.Nahan)
+        {
+            var d1Binding = resourceId is not null
+                ? $"\"bindings\":[{{\"name\":\"IOT_DB\",\"type\":\"d1_database\",\"database_id\":\"{resourceId}\"}}]"
+                : "\"bindings\":[]";
+
+            return $$"""
+                {
+                  "main_module": "worker.js",
+                  "compatibility_date": "{{DateTime.UtcNow:yyyy-MM-dd}}",
+                  {{d1Binding}}
+                }
+                """;
+        }
+
         var bindingName = type == DeploymentType.Bpb ? "kv" : "KV";
-        var bindings = kvNamespaceId is not null
-            ? $"\"bindings\":[{{\"name\":\"{bindingName}\",\"type\":\"kv_namespace\",\"namespace_id\":\"{kvNamespaceId}\"}}]"
+        var kvBinding = resourceId is not null
+            ? $"\"bindings\":[{{\"name\":\"{bindingName}\",\"type\":\"kv_namespace\",\"namespace_id\":\"{resourceId}\"}}]"
             : "\"bindings\":[]";
 
         return $$"""
             {
               "main_module": "worker.js",
               "compatibility_date": "{{DateTime.UtcNow:yyyy-MM-dd}}",
-              {{bindings}}
+              {{kvBinding}}
             }
             """;
     }

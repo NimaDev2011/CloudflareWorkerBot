@@ -1,3 +1,3 @@
 git add .
-git commit -m "Delault"
+git commit -m "Default"
 git push

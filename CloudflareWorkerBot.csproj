@@ -13,10 +13,13 @@
   </ItemGroup>
 
   <ItemGroup>
-    <None Update="edge_tunnel.js">
+    <None Update="Workers\edge_tunnel.js">
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
     </None>
-    <None Update="bpb.js">
+    <None Update="Workers\bpb.js">
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </None>
+    <None Update="Workers\nahan.js">
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
     </None>
   </ItemGroup>

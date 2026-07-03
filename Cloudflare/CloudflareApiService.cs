@@ -358,6 +358,30 @@ public sealed class CloudflareApiService
         }
     }
 
+    // --- D1 Database ---
+
+    public async Task<string> CreateD1DatabaseAsync(
+        string apiToken, string accountId, string name, CancellationToken ct)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post,
+            $"/client/v4/accounts/{accountId}/d1/database");
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiToken);
+        request.Content = new StringContent(
+            JsonSerializer.Serialize(new { name }, JsonOptions), Encoding.UTF8, "application/json");
+
+        var response = await _httpClient.SendAsync(request, ct);
+        var body = await response.Content.ReadAsStringAsync(ct);
+        _logger.LogInformation("CreateD1Database '{Name}' -> {Status}", name, response.StatusCode);
+
+        var apiResponse = JsonSerializer.Deserialize<CloudflareApiResponse<D1DatabaseResult>>(body, JsonOptions);
+        if (apiResponse is null || !apiResponse.Success || apiResponse.Result is null)
+        {
+            var errors = string.Join(", ", apiResponse?.Errors.Select(e => e.Message) ?? ["Unknown error"]);
+            throw new InvalidOperationException($"Failed to create D1 database: {errors}");
+        }
+        return apiResponse.Result.Uuid;
+    }
+
     public async Task SetSecretViaWranglerAsync(
         string apiToken, string accountId, string scriptName,
         string secretName, string secretValue, CancellationToken ct)

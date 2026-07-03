@@ -59,7 +59,9 @@ public sealed class BotUpdateRouter
                             "SOCKS5/HTTP/WebSocket reverse proxy with admin panel.\n\n" +
                             "<b>2 - BPB Panel</b>\n" +
                             "BPB Panel with subscription management.\n\n" +
-                            "Send <b>1</b> or <b>2</b>:",
+                            "<b>3 - Nahan</b>\n" +
+                            "Nahan with D1 database and sync panel.\n\n" +
+                            "Send <b>1</b>, <b>2</b>, or <b>3</b>:",
                             parseMode: ParseMode.Html, cancellationToken: ct);
                         return;
 
