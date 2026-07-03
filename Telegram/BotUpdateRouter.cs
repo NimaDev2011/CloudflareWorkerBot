@@ -1,4 +1,5 @@
 using CloudflareWorkerBot.Cloudflare;
+using CloudflareWorkerBot.Services;
 using CloudflareWorkerBot.State;
 using CloudflareWorkerBot.Templates;
 using Telegram.Bot;
@@ -12,17 +13,23 @@ public sealed class BotUpdateRouter
     private readonly UserSessionManager _sessionManager;
     private readonly ConversationHandler _conversationHandler;
     private readonly CloudflareApiService _cloudflareApi;
+    private readonly CleanIpCache _cleanIpCache;
+    private readonly CleanIpScannerService _scannerService;
     private readonly ILogger<BotUpdateRouter> _logger;
 
     public BotUpdateRouter(
         UserSessionManager sessionManager,
         ConversationHandler conversationHandler,
         CloudflareApiService cloudflareApi,
+        CleanIpCache cleanIpCache,
+        CleanIpScannerService scannerService,
         ILogger<BotUpdateRouter> logger)
     {
         _sessionManager = sessionManager;
         _conversationHandler = conversationHandler;
         _cloudflareApi = cloudflareApi;
+        _cleanIpCache = cleanIpCache;
+        _scannerService = scannerService;
         _logger = logger;
     }
 
@@ -122,6 +129,14 @@ public sealed class BotUpdateRouter
                         await HandleInfoAsync(bot, chatId, userId, ct);
                         return;
 
+                    case "/cleanip":
+                        await HandleCleanIpAsync(bot, chatId, ct);
+                        return;
+
+                    case "/scanip":
+                        await HandleScanIpAsync(bot, chatId, ct);
+                        return;
+
                     default:
                         await bot.SendMessage(chatId,
                             "<b>Unknown command.</b>\n\nSend /help to see available commands.",
@@ -170,6 +185,10 @@ public sealed class BotUpdateRouter
               /kv get NAMESPACE KEY - Read a KV value
               /kv put NAMESPACE KEY VALUE - Write a KV value
               /kv del NAMESPACE KEY - Delete a KV key
+
+            <b>Clean IP:</b>
+              /cleanip - Show cached clean Cloudflare IPs
+              /scanip  - Manually trigger a clean IP scan
 
             <b>Account:</b>
               /info    - Account overview
@@ -529,6 +548,68 @@ public sealed class BotUpdateRouter
                 $"<b>Error:</b> <code>{EscapeHtml(ex.Message)}</code>",
                 parseMode: ParseMode.Html, cancellationToken: ct);
         }
+    }
+
+    // --- Clean IP ---
+
+    private async Task HandleCleanIpAsync(ITelegramBotClient bot, long chatId, CancellationToken ct)
+    {
+        if (_cleanIpCache.Ips.Count == 0)
+        {
+            if (_cleanIpCache.IsRunning)
+            {
+                await bot.SendMessage(chatId, "Scan is currently in progress. Check back later with /cleanip.",
+                    cancellationToken: ct);
+            }
+            else
+            {
+                var statusMsg = "No clean IPs available yet.";
+                if (!string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("CLEANIP_CONFIG_URL")))
+                    statusMsg += " The first scan runs after a few minutes. Try /scanip to start one now.";
+                else
+                    statusMsg += " Set the CLEANIP_CONFIG_URL environment variable to enable scanning.";
+
+                await bot.SendMessage(chatId, statusMsg, cancellationToken: ct);
+            }
+            return;
+        }
+
+        var resultMsg = $"<b>Clean Cloudflare IPs</b>\n\n" +
+                  $"Powered by <a href=\"https://github.com/MatinSenPai/SenPaiScanner\">SenPaiScanner</a>\n" +
+                  $"Last updated: <b>{_cleanIpCache.LastUpdated:yyyy-MM-dd HH:mm:ss} UTC</b>\n" +
+                  $"Total: <b>{_cleanIpCache.Ips.Count}</b>\n\n";
+
+        var top = _cleanIpCache.Ips.Take(10).ToList();
+        for (var i = 0; i < top.Count; i++)
+            resultMsg += $"  <b>{i + 1}.</b> <code>{EscapeHtml(top[i])}</code>\n";
+
+        if (_cleanIpCache.Ips.Count > 10)
+            resultMsg += $"\n... and {_cleanIpCache.Ips.Count - 10} more.";
+
+        await bot.SendMessage(chatId, resultMsg, parseMode: ParseMode.Html, cancellationToken: ct);
+    }
+
+    private async Task HandleScanIpAsync(ITelegramBotClient bot, long chatId, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("CLEANIP_CONFIG_URL")))
+        {
+            await bot.SendMessage(chatId,
+                "<b>Clean IP scanner is not configured.</b>\n\nSet the <code>CLEANIP_CONFIG_URL</code> environment variable with your VLESS/Trojan/VMess config URL.",
+                parseMode: ParseMode.Html, cancellationToken: ct);
+            return;
+        }
+
+        if (_cleanIpCache.IsRunning)
+        {
+            await bot.SendMessage(chatId, "Scan is already in progress. Check results with /cleanip.",
+                cancellationToken: ct);
+            return;
+        }
+
+        await bot.SendMessage(chatId, "Starting clean IP scan. This may take 10-20 minutes. Check /cleanip for results later.",
+            cancellationToken: ct);
+
+        _ = Task.Run(() => _scannerService.RunScanAsync(CancellationToken.None));
     }
 
     // --- Helpers ---

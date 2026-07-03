@@ -6,3 +6,8 @@ Properties/
 appsettings.json
 appsettings.*.json
 gitpush.bat
+clean_ips.txt
+scanner
+scanner.exe
+Scanner/go.sum
+Scanner/scanner

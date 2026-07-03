@@ -1,4 +1,5 @@
 using CloudflareWorkerBot.Cloudflare;
+using CloudflareWorkerBot.Services;
 using CloudflareWorkerBot.State;
 using CloudflareWorkerBot.Telegram;
 using Serilog;
@@ -24,6 +25,10 @@ builder.Services.AddHttpClient<CloudflareApiService>(client =>
 });
 builder.Services.AddSingleton<ConversationHandler>();
 builder.Services.AddSingleton<BotUpdateRouter>();
+
+builder.Services.AddSingleton<CleanIpCache>();
+builder.Services.AddSingleton<CleanIpScannerService>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<CleanIpScannerService>());
 
 builder.Services.AddSingleton<ITelegramBotClient>(sp =>
 {

@@ -1,3 +1,9 @@
+FROM golang:latest AS go-build
+WORKDIR /src
+COPY Scanner/ .
+RUN go mod download
+RUN go build -o /scanner .
+
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
 COPY . .
@@ -12,4 +18,5 @@ RUN apt-get update && apt-get install -y curl && \
     apt-get remove -y curl && apt-get autoremove -y
 WORKDIR /app
 COPY --from=build /src/out .
+COPY --from=go-build /scanner /app/scanner
 ENTRYPOINT ["dotnet", "CloudflareWorkerBot.dll"]
