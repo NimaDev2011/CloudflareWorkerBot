@@ -1,4 +1,4 @@
-FROM golang:1.23-alpine AS go-build
+FROM golang:1.26 AS go-build
 WORKDIR /src
 COPY cfscanner/ .
 RUN go mod tidy
