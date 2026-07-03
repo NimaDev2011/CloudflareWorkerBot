@@ -3,3 +3,5 @@ obj/
 logs/
 Properties/
 *.user
+appsettings.json
+appsettings.*.json

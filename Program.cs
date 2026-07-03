@@ -15,7 +15,7 @@ Log.Logger = new LoggerConfiguration()
 
 builder.Host.UseSerilog();
 
-builder.Services.Configure<TelegramSettings>(builder.Configuration.GetSection("Telegram"));
+
 
 builder.Services.AddSingleton<UserSessionManager>();
 builder.Services.AddHttpClient<CloudflareApiService>(client =>
@@ -60,10 +60,9 @@ _ = Task.Run(async () =>
                 offset = update.Id + 1;
                 _ = Task.Run(async () =>
                 {
-                    using var scope = app.Services.CreateScope();
-                    var router = scope.ServiceProvider.GetRequiredService<BotUpdateRouter>();
-                    var scopedBot = scope.ServiceProvider.GetRequiredService<ITelegramBotClient>();
-                    await router.HandleAsync(scopedBot, update, cts.Token);
+var router = app.Services.GetRequiredService<BotUpdateRouter>();
+                     var scopedBot = app.Services.GetRequiredService<ITelegramBotClient>();
+                     await router.HandleAsync(scopedBot, update, cts.Token);
                 });
             }
         }
@@ -89,7 +88,4 @@ app.Map("/health", () => Results.Ok(new { status = "healthy", timestamp = DateTi
 
 app.Run();
 
-public sealed class TelegramSettings
-{
-    public required string BotToken { get; init; }
-}
+
