@@ -31,7 +31,7 @@ Talk to [@BotFather](https://t.me/BotFather) on Telegram and create a new bot. C
 
 ### 2. Configure Environment Variables
 
-Create a `.env` file in the project root (or set environment variables directly):
+Create a `.env` file in the project root (for local development) or set environment variables directly:
 
 ```dotenv
 TELEGRAM_BOTTOKEN=your_telegram_bot_token_here
@@ -39,7 +39,7 @@ TELEGRAM_BOTTOKEN=your_telegram_bot_token_here
 # LOG_LEVEL=Information
 ```
 
-Alternatively, you can set the variables in your hosting platform (e.g., Railway).
+**Important**: Never commit your actual token to version control! The `appsettings.json` file is configured to be ignored by git and should contain an empty string for the token.
 
 ### 3. Run Locally
 
@@ -67,13 +67,24 @@ The bot reads configuration from environment variables (with fallback to `appset
 | `ASPNETCORE_ENVIRONMENT` | Environment name (default: Production) |
 | `DOTNET_ENVIRONMENT` | Same as above |
 
+The `appsettings.json` file should contain an empty string for the BotToken to avoid committing secrets, but the actual value should come from environment variables:
+
+```json
+{
+  "Telegram": {
+    "BotToken": ""  // Keep empty, set via TELEGRAM_BOTTOKEN env var
+  },
+  // ... other settings
+}
+```
+
 Logging configuration can be adjusted in `appsettings.json` (not committed to repository).
 
 ## Deployment to Railway
 
 1. Fork this repository.
 2. Create a new Railway project and connect your fork.
-3. Add the environment variable `TELEGRAM_BOTTOKEN` with your token.
+3. Add the environment variable `TELEGRAM_BOTTOKEN` with your actual token in the Railway dashboard.
 4. Railway will automatically build and deploy using the provided Dockerfile.
 5. Ensure the allocated port matches the port the app listens on (default 5000, set via `PORT` env var if needed).
 

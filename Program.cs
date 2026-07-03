@@ -27,8 +27,11 @@ builder.Services.AddSingleton<BotUpdateRouter>();
 
 builder.Services.AddSingleton<ITelegramBotClient>(sp =>
 {
-    var token = builder.Configuration["Telegram:BotToken"]
-        ?? throw new InvalidOperationException("Telegram:BotToken is not configured.");
+    var token = builder.Configuration["Telegram:BotToken"];
+    if (string.IsNullOrWhiteSpace(token))
+    {
+        throw new InvalidOperationException("Telegram:BotToken is not configured.");
+    }
     return new TelegramBotClient(token);
 });
 
